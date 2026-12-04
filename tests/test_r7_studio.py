@@ -41,8 +41,8 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch):
         while not done() and time.monotonic()<deadline: app.processEvents();time.sleep(.001)
         assert done()
     for _ in range(20):
-        w.run();pump_until(lambda:len(ticks)>0,1)
-        time.sleep(.01);start=time.monotonic();w.cancel()
+        before=len(ticks);w.run();pump_until(lambda:len(ticks)>before,1)
+        start=time.monotonic();w.cancel()
         pump_until(lambda:w.worker is None,2)
         assert time.monotonic()-start<.25
         assert w.result is not None and not w.result.complete

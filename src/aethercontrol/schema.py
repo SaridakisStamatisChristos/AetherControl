@@ -96,7 +96,7 @@ class Project:
         for i,node in enumerate(d["graph"]["blocks"]): fields(node,("id","kind","params"),path=f"graph.blocks[{i}]")
         for i,edge in enumerate(d["graph"]["edges"]): fields(edge,("from","to"),path=f"graph.edges[{i}]")
         if any(not isinstance(x,str) for x in d["graph"]["probes"]): raise ControlError("probe names must be strings","graph.probes")
-        if "extensions" in d and (not isinstance(d["extensions"],dict) or any(not isinstance(k,str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+",k) for k in d["extensions"])): raise ControlError("extensions must be namespaced object","extensions")
+        if "extensions" in d and (not isinstance(d["extensions"],dict) or any(not isinstance(k,str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+",k) for k in d["extensions"])): raise ControlError("extensions must be namespaced object","extensions")
         if "layout" in d:
             fields(d["layout"],(),("positions","theme","display_units"),"layout")
             positions=d["layout"].get("positions",{})

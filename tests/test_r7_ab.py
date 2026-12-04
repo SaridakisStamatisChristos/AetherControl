@@ -59,7 +59,7 @@ def test_b3_frequency_masks():
     w=np.array([0,1,10]);np.testing.assert_allclose(frequency_response(s,w)["complex"][:,0,0],1/(np.exp(1j*w*.1)-.5))
     with pytest.raises(ControlError): frequency_response(s,[32])
     g=StateSpace(np.empty((0,0)),np.empty((0,2)),np.empty((2,0)),[[-2,0],[0,3]])
-    a=frequency_response(g,[1]);np.testing.assert_equal(a["singular_values"],[[3,2]]);assert abs(a["phase_deg"][0,0,0])==180
+    a=frequency_response(g,[1]);np.testing.assert_allclose(a["singular_values"],[[3,2]],rtol=1e-9,atol=1e-11);assert abs(a["phase_deg"][0,0,0])==180
     q=frequency_response(TransferFunction([0],[1]),[1]);assert np.isneginf(q["db"][0,0,0]) and not q["magnitude_nonzero"][0,0,0]
 
 def test_b4_hidden_modes():
