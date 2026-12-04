@@ -1,5 +1,6 @@
 import os
 import time
+import faulthandler
 import numpy as np
 import pytest
 from aethercontrol.inspection import minmax_indices,uncertainty
@@ -12,8 +13,14 @@ def test_peak_and_uncertainty():
     lo,hi=uncertainty(np.array([[2.]]),np.array([[.25]]))
     np.testing.assert_equal(lo,[[1.5]]);np.testing.assert_equal(hi,[[2.5]])
 
+@pytest.fixture
+def bounded_gui_test():
+    faulthandler.dump_traceback_later(60,exit=True)
+    try: yield
+    finally: faulthandler.cancel_dump_traceback_later()
+
 @pytest.mark.studio
-def test_r7_graph_and_worker(tmp_path,monkeypatch):
+def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
     if os.environ.get("AETHER_STUDIO_REQUIRED")!="1": pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication,QFileDialog
     from PySide6.QtCore import QTimer
