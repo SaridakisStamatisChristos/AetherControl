@@ -166,3 +166,74 @@ def root_locus(model,gains):
     if g.ndim!=1 or np.any(g<0): raise ControlError("nonnegative gain grid required")
     x=control.ss(s.A,s.B,s.C,s.D,dt=s.sample_s if s.domain=="discrete" else 0)
     return control.root_locus_map(x,gains=g).loci
+
+def zeros(model):
+    import control
+    s=ss(model)
+    if (s.m,s.p)!=(1,1): raise ControlError("zeros require SISO in this release")
+    if s.n==0: return np.empty(0,complex)
+    return control.zeros(control.ss(s.A,s.B,s.C,s.D,dt=s.sample_s if s.domain=="discrete" else 0))
+
+def margins(model,omega):
+    """Report crossings found within the declared finite frequency grid; no global certificate."""
+    s=ss(model)
+    if (s.m,s.p)!=(1,1): raise ControlError("SISO margins only")
+    w=array(omega)
+    if w.ndim!=1 or len(w)<2 or np.any(np.diff(w)<=0): raise ControlError("strictly increasing grid required")
+    response=frequency_response(s,w)
+    g=response["complex"][:,0,0]
+    valid=response["valid"] & (abs(g)>0)
+    gain=[];phase=[];start=0
+    def evaluate(f):
+        q=frequency_response(s,[f])
+        if not q["valid"][0]: raise ControlError("singular crossing")
+        return q["complex"][0,0,0]
+    def roots(a,b,fun):
+        fa,fb=fun(a),fun(b)
+        if fa==0: return a
+        if fb==0: return b
+        return optimize.brentq(fun,a,b) if fa*fb<0 else None
+    def add_unique(dest,row):
+        if not any(np.isclose(row["omega"],x["omega"],rtol=1e-10,atol=1e-12) for x in dest): dest.append(row)
+    while start<len(w):
+        while start<len(w) and not valid[start]: start+=1
+        end=start
+        while end<len(w) and valid[end]: end+=1
+        if end-start>=2:
+            ph=np.unwrap(np.angle(g[start:end]))
+            for i in range(start,end-1):
+                a,b=w[i:i+2];p0,p1=ph[i-start:i-start+2]
+                try:
+                    gc=roots(a,b,lambda f:abs(evaluate(f))-1)
+                    if gc is not None:
+                        raw=np.angle(evaluate(gc));approx=p0+(p1-p0)*(gc-a)/(b-a)
+                        actual=raw+2*np.pi*round((approx-raw)/(2*np.pi))
+                        add_unique(gain,{"omega":float(gc),"phase_margin_deg":float(180+np.degrees(actual))})
+                    low,high=sorted((p0,p1))
+                    for j in range(int(np.ceil((low/np.pi-1)/2)),int(np.floor((high/np.pi-1)/2))+1):
+                        target=(2*j+1)*np.pi
+                        def residual(f):
+                            raw=np.angle(evaluate(f));approx=p0+(p1-p0)*(f-a)/(b-a)
+                            return raw+2*np.pi*round((approx-raw)/(2*np.pi))-target
+                        pc=roots(a,b,residual)
+                        if pc is not None:
+                            mag=abs(evaluate(pc))
+                            if mag: add_unique(phase,{"omega":float(pc),"gain_margin":float(1/mag),"gain_margin_db":float(-20*np.log10(mag))})
+                except (ControlError,ValueError): continue
+        start=end+1
+    return {"gain_crossings":gain,"phase_crossings":phase,"search_range_rad_s":[float(w[0]),float(w[-1])],"samples":len(w),"coverage":"sampled_bracket_search_only","global_complete":False}
+
+def observer_gain(model,desired):
+    s=ss(model)
+    dual=StateSpace(s.A.T,s.C.T,s.B.T,s.D.T,s.domain,s.sample_s)
+    design=place_poles(dual,desired)
+    return DesignResult(array(design.gain.T),design.poles,design.residual)
+
+def equilibrium(model,reference):
+    s=ss(model);r=array(reference,(s.p,))
+    A=s.A if s.domain=="continuous" else s.A-np.eye(s.n)
+    M=np.block([[A,s.B],[s.C,s.D]])
+    rhs=np.r_[np.zeros(s.n),r];v,*_=np.linalg.lstsq(M,rhs,rcond=None)
+    residual=float(np.linalg.norm(M@v-rhs))
+    if residual>1e-9*max(1.,np.linalg.norm(rhs)): raise ControlError("unattainable reference",code="INFEASIBLE")
+    return {"state":v[:s.n],"input":v[s.n:],"residual":residual}

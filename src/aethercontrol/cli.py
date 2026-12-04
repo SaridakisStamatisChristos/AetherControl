@@ -8,7 +8,7 @@ from importlib.metadata import version
 import numpy as np
 from .schema import load_project,save_project,parse_model,canonical
 from .graph import compile_graph,simulate
-from .analysis import frequency_response,stability,ranks,lqr,place_poles
+from .analysis import frequency_response,stability,ranks,lqr,place_poles,zeros,margins
 from .export import export_run,export_saved
 from .experiments import names,example
 from .errors import ControlError
@@ -32,7 +32,7 @@ def parser():
         q=s.add_parser(cmd);q.add_argument("project");q.add_argument("--out",required=True)
         if cmd in ("analyze","design"): q.add_argument("--model",required=True)
         if cmd=="simulate": q.add_argument("--seed",type=int)
-        if cmd=="analyze": q.add_argument("--kind",choices=["bode","poles","ranks"],required=True)
+        if cmd=="analyze": q.add_argument("--kind",choices=["bode","poles","ranks","margins","zeros"],required=True)
         if cmd=="design": q.add_argument("--method",choices=["lqr","place_poles"],required=True);q.add_argument("--config",required=True)
         if cmd=="sweep": q.add_argument("--parameter",required=True);q.add_argument("--values",required=True)
     q=s.add_parser("export");q.add_argument("run");q.add_argument("--format",required=True);q.add_argument("--out",required=True)
@@ -69,8 +69,8 @@ def main(argv=None):
             return 0 if result.complete else 4
         if a.command=="sweep":
             import re
-            match=re.fullmatch(r"graph\.blocks\.([A-Za-z][A-Za-z0-9_-]*)\.params\.([A-Za-z_]+)",a.parameter)
-            if not match: raise ControlError("supported path: graph.blocks.ID.params.scalar")
+            match=re.fullmatch(r"graph\.blocks\.([A-Za-z][A-Za-z0-9_-]*)\.params\.([A-Za-z_]+(?:\[\d+\])*)",a.parameter)
+            if not match: raise ControlError("supported path: graph.blocks.ID.params.name[index]")
             results=sweep(p,*match.groups(),[float(x) for x in a.values.split(",")])
             out=Path(a.out);out.mkdir(parents=True,exist_ok=False)
             for i,(v,result) in enumerate(results): export_run(result,out/str(i),("npz","json"))
@@ -83,6 +83,10 @@ def main(argv=None):
             if a.kind=="bode":
                 max_w=min(1e3,np.pi/s.sample_s) if s.sample_s else 1e3
                 result=frequency_response(s,np.geomspace(max_w/1e6,max_w,400))
+            elif a.kind=="margins":
+                max_w=min(1e3,np.pi/s.sample_s) if s.sample_s else 1e3
+                result=margins(s,np.geomspace(max_w/1e6,max_w,1000))
+            elif a.kind=="zeros": result={"zeros":zeros(s)}
             else: result=stability(s) if a.kind=="poles" else ranks(s)
         else:
             c=json.loads(Path(a.config).read_text(encoding="utf-8"))

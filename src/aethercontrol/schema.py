@@ -50,7 +50,13 @@ def parse_model(m):
     fields(m,("id","kind","domain"),("sample_s","A","B","C","D","states","inputs","outputs","numerator","denominator"),"models")
     identifier(m["id"])
     if m["kind"]=="state_space":
-        try: return StateSpace(*(m[k] for k in "ABCD"),m["domain"],m.get("sample_s"))
+        try:
+            import numpy as np
+            if m["A"]==[] and m["B"]==[]:
+                D=array(m["D"])
+                if D.ndim!=2: raise ControlError("static gain D must be matrix")
+                return StateSpace(np.empty((0,0)),np.empty((0,D.shape[1])),m["C"],D,m["domain"],m.get("sample_s"))
+            return StateSpace(*(m[k] for k in "ABCD"),m["domain"],m.get("sample_s"))
         except KeyError as e: raise ControlError("missing matrix",str(e)) from e
     if m["kind"]=="transfer_function":
         try: return TransferFunction(m["numerator"],m["denominator"],m["domain"],m.get("sample_s")).to_ss()
@@ -81,6 +87,13 @@ class Project:
         try: RunConfig(**d["run"])
         except TypeError as e: raise ControlError(str(e),"run") from e
         fields(d["graph"],("blocks","edges","probes"))
+        if "extensions" in d and not isinstance(d["extensions"],dict): raise ControlError("extensions must be object")
+        if "layout" in d:
+            fields(d["layout"],(),("positions","theme","display_units"),"layout")
+            positions=d["layout"].get("positions",{})
+            if not isinstance(positions,dict): raise ControlError("layout positions must be object")
+            for k,v in positions.items():
+                identifier(k);array(v,(2,),"layout.positions."+k)
         b=canonical(d)
         if len(b)>8*1024*1024: raise ControlError("project too large",code="RESOURCE_LIMIT")
         return cls(b)
@@ -89,7 +102,15 @@ class Project:
     def digest(self):
         d=self.as_dict()
         for k in ("title","layout"): d.pop(k,None)
+        d["models"]=sorted(d["models"],key=lambda m:m["id"])
+        g=d["graph"]
+        g["blocks"]=sorted(g["blocks"],key=lambda b:b["id"])
+        g["edges"]=sorted(g["edges"],key=lambda e:(e["to"],e["from"]))
+        g["probes"]=sorted(g["probes"])
+        d["run"]=vars(RunConfig(**d["run"]))
         return hashlib.sha256(canonical(d)).hexdigest()
+    @property
+    def file_digest(self): return hashlib.sha256(self._bytes).hexdigest()
 
 def load_project(path):
     p=Path(path)
