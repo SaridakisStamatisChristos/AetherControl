@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 MP4 requires a separately installed ffmpeg and ffprobe (Ubuntu: apt package ffmpeg; Windows: official build or winget). Qt may require system desktop libraries on Ubuntu. No installer elevates privileges.
 
 ## Current functionality
-Explicit continuous and discrete LTI models, SISO transfer functions, augmented-exponential ZOH, sample-before-update timing, typed single-rate graphs, algebraic loop rejection, PID with filtered derivative and anti-windup, state feedback, discrete observer and Kalman estimation, nonlinear held-input pendulum/unicycle, editable gallery, JSON editor and trace cursor. Headless analysis and design commands, recorded CSV/NPZ/JSON and figure/video output. Video currently animates the recorded trace cursor, not the physical scene.
+Explicit continuous and discrete LTI models, SISO transfer functions, augmented-exponential ZOH, sample-before-update timing, typed single-rate graphs, algebraic loop rejection, PID with filtered derivative and anti-windup, state feedback, discrete observer and Kalman estimation, nonlinear held-input pendulum/unicycle, editable gallery, JSON editor and trace cursor. Headless analysis and design commands, recorded CSV/NPZ/JSON and figure/video output. The native Qt studio supports graphical port wiring, matrix editing, undo/redo, run comparison and physical playback. CPU-rendered MP4 uses stored trajectory samples for physical scenes, or recorded trace playback for other experiments.
 
 ```bash
 aethercontrol examples list
@@ -45,5 +45,9 @@ aethercontrol design examples/first_order_loop.json --model plant --method lqr -
 
 LQR configuration example: `{"Q":[[1]],"R":[[1]]}`. The example plant is scalar. Closed-loop sampled feedback is not identical to continuous feedback. All simulation results are educational/engineering exploration only, not hardware safety certification.
 
+## Offline setup
+
+On a connected machine with the same OS, architecture and Python minor version, run `python scripts/prepare_wheelhouse.py --out wheelhouse`. Copy the complete wheelhouse and checkout to the offline machine. Run `bash install.sh --offline wheelhouse` or `powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Wheelhouse wheelhouse` (see script help for exact options). The installer verifies the recorded wheel hashes before installation. FFmpeg and platform Qt libraries must already be available for video and desktop operation.
+
 ## Qualification
-See [evidence ledger](docs/evidence/ledger.json) and [checkpoint](docs/evidence/checkpoint.md). Full A–F acceptance remains open. G–L are not implemented. Direct dependencies are pinned; complete platform-specific transitive locks and license inventories remain open. No repository license has been assigned pending owner authorization.
+See [evidence ledger](docs/evidence/ledger.json) and [checkpoint](docs/evidence/checkpoint.md). Full A–F acceptance remains open. G–L are not implemented. Exact resolved transitive locks for all four Python/OS combinations are committed. The qualification workflow builds a hashed wheelhouse and preserves license inventories, test reports and installation evidence. A failed gate is not waived by a successful build. No repository license has been assigned pending owner authorization.

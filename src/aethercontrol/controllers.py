@@ -48,6 +48,7 @@ def kalman_predict(model,x,P,u,Q):
     return array(model.A@x+model.B@u),covariance(model.A@P@model.A.T+Q,model.n)
 
 def kalman_correct(model,x,P,z,u,R):
+    if model.domain!="discrete": raise ControlError("discrete estimator required")
     x=array(x,(model.n,));P=covariance(P,model.n);R=covariance(R,model.p,True);u=array(u,(model.m,))
     if z is None: return x,P,None,None
     z=array(z,(model.p,));C=model.C

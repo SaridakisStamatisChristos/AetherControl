@@ -1,7 +1,6 @@
 """Validated, explicitly clocked linear models and trusted nonlinear plants."""
 from dataclasses import dataclass
 import numpy as np
-from scipy import signal
 from .errors import ControlError
 
 def array(value, shape=None, path="array"):
@@ -82,8 +81,14 @@ class TransferFunction:
     def to_ss(self):
         if len(self.denominator)==1:
             return StateSpace(np.empty((0,0)),np.empty((0,1)),np.empty((1,0)),[[self.numerator[0]]],self.domain,self.sample_s)
-        a,b,c,d=signal.tf2ss(self.numerator,self.denominator)
-        return StateSpace(a,b,c,d,self.domain,self.sample_s)
+        # Controllable companion realization: retain every nonzero numerator coefficient.
+        n=len(self.denominator)-1
+        coeff=np.pad(self.numerator,(n+1-len(self.numerator),0))
+        a=np.zeros((n,n));a[0]=-self.denominator[1:]
+        if n>1: a[1:,:-1]=np.eye(n-1)
+        b=np.zeros((n,1));b[0,0]=1.
+        c=(coeff[1:]-coeff[0]*self.denominator[1:]).reshape(1,n)
+        return StateSpace(a,b,c,[[coeff[0]]],self.domain,self.sample_s)
 
 def mass_spring(m=1., b=.2, k=1.):
     m=positive(m,"m"); b=positive(b,"b",True); k=positive(k,"k",True)
