@@ -7,7 +7,8 @@ from scipy.integrate import solve_ivp
 from .errors import ControlError
 from .models import array,positive,pendulum,unicycle
 from .schema import Project,RunConfig,parse_model,identifier,fields
-from .analysis import discretize,time_grid
+from .analysis import discretize,time_grid,tick_count
+from .units import channel_units,derivative_unit
 from .controllers import PID,observer_step,kalman_predict,kalman_correct
 
 @dataclass(frozen=True)
@@ -30,8 +31,8 @@ def _compile(project,config):
     models={m["id"]:(parse_model(m),m) for m in d["models"]}
     blocks={}; ins={};outs={};deps={};states={};runtime={}
     def port(b,name,width,unit,inputs=False):
-        if type(width) is not int or not 1<=width<=128 or not isinstance(unit,str) or not unit: raise ControlError("invalid port",b)
-        (ins if inputs else outs)[b+"."+name]=(width,unit)
+        if type(width) is not int or not 1<=width<=128: raise ControlError("invalid port",b)
+        (ins if inputs else outs)[b+"."+name]=(width,channel_units(unit,width))
     for node in g["blocks"]:
         fields(node,("id","kind","params"))
         b=identifier(node["id"]);kind=node["kind"];p=node["params"]
@@ -68,7 +69,15 @@ def _compile(project,config):
             fields(p,("initial","unit"),("input_unit",),b)
             x=array(p["initial"])
             if x.ndim!=1: raise ControlError("initial vector",b)
-            states[b]=x;i("in",len(x),p.get("input_unit",unit));o("out",len(x),unit)
+            units=channel_units(unit,len(x))
+            if kind=="integrator":
+                expected=tuple(derivative_unit(u) for u in units)
+                provided=channel_units(p.get("input_unit",expected),len(x))
+                if provided!=expected: raise ControlError("integrator input units must be state units per second",b,"UNIT_MISMATCH")
+            else:
+                provided=channel_units(p.get("input_unit",units),len(x))
+                if provided!=units: raise ControlError("delay input/output units must agree",b,"UNIT_MISMATCH")
+            states[b]=x;i("in",len(x),provided);o("out",len(x),units)
         elif kind=="saturation":
             fields(p,("min","max","unit"),(),b)
             lo,hi=array([p["min"],p["max"]],(2,))
@@ -81,12 +90,10 @@ def _compile(project,config):
             if s.domain=="discrete" and not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("clock mismatch",b,"DOMAIN_MISMATCH")
             sd=discretize(s,config.sample_s) if s.domain=="continuous" else s
             states[b]=array(p["x0"],(s.n,));runtime[b]=(s,sd)
-            def uniform(name):
-                u={x["unit"] for x in m.get(name,[{"unit":"1"}])}
-                if len(u)!=1: raise ControlError("heterogeneous vector units not yet supported",b,"UNSUPPORTED_MODEL")
-                return next(iter(u))
-            i("in",s.m,uniform("inputs"));o("out",s.p,uniform("outputs"),["in"] if np.any(s.D) else [])
-            if s.n: o("x",s.n,uniform("states"))
+            def units_for(name,width):
+                return [x["unit"] for x in m[name]] if name in m else ["1"]*width
+            i("in",s.m,units_for("inputs",s.m));o("out",s.p,units_for("outputs",s.p),["in"] if np.any(s.D) else [])
+            if s.n: o("x",s.n,units_for("states",s.n))
         elif kind in ("pendulum","unicycle"):
             fields(p,("x0",),("parameters",),b)
             n,m=(2,1) if kind=="pendulum" else (3,2)
@@ -96,13 +103,13 @@ def _compile(project,config):
             except TypeError as e: raise ControlError(str(e),b) from e
             if config.solver=="zoh": raise ControlError("nonlinear plant requires explicit RK solver",b)
             states[b]=x;runtime[b]=(f,args)
-            i("in",m,"N*m" if kind=="pendulum" else "mixed(v,omega)");o("out",n,"mixed(pose)")
+            i("in",m,"N*m" if kind=="pendulum" else ["m/s","rad/s"]);o("out",n,["rad","rad/s"] if kind=="pendulum" else ["m","m","rad"])
         elif kind=="pid":
             fields(p,("kp","ki"),("kd","tau_f","beta","umin","umax","kaw","antiwindup","unit","output_unit","initial_I"),b)
             runtime[b]=PID(**{k:v for k,v in p.items() if k not in ("unit","output_unit","initial_I")})
             states[b]=(float(array(p.get("initial_I",0.),())),0.,None)
             i("r",1,unit);i("y",1,unit)
-            for name in ("out","raw","I","d","saturation"): o(name,1,"1" if name=="saturation" else unit if name=="d" else p.get("output_unit",unit),["r","y"])
+            for name in ("out","raw","I","d","saturation"): o(name,1,"1" if name=="saturation" else derivative_unit(unit) if name=="d" else p.get("output_unit",unit),["r","y"])
         elif kind=="observer":
             fields(p,("model_id","x0","L"),(),b)
             if p["model_id"] not in models: raise ControlError("unknown observer model",b)
@@ -150,9 +157,12 @@ def simulate(plan,config=None,progress=None,cancel=None):
     if isinstance(plan,Project): plan=compile_graph(plan)
     project=plan.project;config=config or RunConfig(**project.as_dict()["run"])
     blocks,outs,links,states,runtime,order,probes=_compile(project,config)
-    t=time_grid(config.sample_s,config.duration_s);h=config.sample_s
+    h=config.sample_s
     selected=sorted(set(probes)|{p for p in outs if p.endswith(".x")})
-    if len(t)*sum(outs[p][0] for p in selected)>20_000_000: raise ControlError("result array limit",code="RESOURCE_LIMIT")
+    count_expected=tick_count(h,config.duration_s)
+    elements=count_expected*(1+sum(outs[p][0] for p in selected))
+    if elements>20_000_000 or 16*elements>320_000_000: raise ControlError("result allocation preflight limit",code="RESOURCE_LIMIT")
+    t=time_grid(h,config.duration_s)
     records={p:np.empty((len(t),outs[p][0])) for p in selected}
     rng={}
     for b,(kind,p) in blocks.items():
@@ -215,4 +225,4 @@ def simulate(plan,config=None,progress=None,cancel=None):
     data={p:records[p][:count].copy() for p in selected}
     ts=t[:count].copy();ts.setflags(write=False)
     for v in data.values(): v.setflags(write=False)
-    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1] for p in selected}))
+    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1][0] if len(set(outs[p][1]))==1 else outs[p][1] for p in selected}))

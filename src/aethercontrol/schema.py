@@ -8,7 +8,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from .errors import ControlError
 from .models import StateSpace,TransferFunction,array
-from .analysis import time_grid
+from .analysis import tick_count
+from .units import validate_unit
 
 def canonical(x):
     try: return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False,ensure_ascii=False).encode("utf-8")
@@ -40,7 +41,7 @@ class RunConfig:
     rtol: float=1e-8
     atol_scale: float=1e-10
     def __post_init__(self):
-        time_grid(self.sample_s,self.duration_s)
+        tick_count(self.sample_s,self.duration_s)
         if type(self.seed) is not int or not 0<=self.seed<2**64: raise ControlError("invalid seed")
         if self.solver not in ("zoh","RK45","DOP853","Radau","BDF"): raise ControlError("invalid solver")
         t=array([self.rtol,self.atol_scale])
@@ -50,6 +51,7 @@ def parse_model(m):
     fields(m,("id","kind","domain"),("sample_s","A","B","C","D","states","inputs","outputs","numerator","denominator"),"models")
     identifier(m["id"])
     if m["kind"]=="state_space":
+        if set(m)&{"numerator","denominator"}: raise ControlError("transfer fields on state-space model")
         try:
             import numpy as np
             if m["A"]==[] and m["B"]==[]:
@@ -59,6 +61,7 @@ def parse_model(m):
             return StateSpace(*(m[k] for k in "ABCD"),m["domain"],m.get("sample_s"))
         except KeyError as e: raise ControlError("missing matrix",str(e)) from e
     if m["kind"]=="transfer_function":
+        if set(m)&{"A","B","C","D"}: raise ControlError("matrix fields on transfer model")
         try: return TransferFunction(m["numerator"],m["denominator"],m["domain"],m.get("sample_s")).to_ss()
         except KeyError as e: raise ControlError("missing polynomial",str(e)) from e
     raise ControlError("unknown model",code="UNSUPPORTED_MODEL")
@@ -82,11 +85,13 @@ class Project:
                     for meta in m[name]:
                         fields(meta,("name","unit"),("scale",),name)
                         if not all(isinstance(meta[k],str) and meta[k] for k in ("name","unit")): raise ControlError("invalid metadata",name)
+                        validate_unit(meta["unit"])
                         if "scale" in meta and array(meta["scale"],()).item()<=0: raise ControlError("invalid scale",name)
         if len(set(ids))!=len(ids): raise ControlError("duplicate model ID")
         try: RunConfig(**d["run"])
         except TypeError as e: raise ControlError(str(e),"run") from e
         fields(d["graph"],("blocks","edges","probes"))
+        if any(not isinstance(d["graph"][k],list) for k in ("blocks","edges","probes")): raise ControlError("graph arrays required")
         if "extensions" in d and not isinstance(d["extensions"],dict): raise ControlError("extensions must be object")
         if "layout" in d:
             fields(d["layout"],(),("positions","theme","display_units"),"layout")

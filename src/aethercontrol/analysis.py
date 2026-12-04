@@ -20,12 +20,15 @@ def discretize(model, sample_s, method="zoh"):
     a,b,c,d,_=signal.cont2discrete((s.A,s.B,s.C,s.D),h,method=method)
     return StateSpace(a,b,c,d,"discrete",h)
 
-def time_grid(sample_s,duration_s):
+def tick_count(sample_s,duration_s):
     h=positive(sample_s,"sample_s");t=positive(duration_s,"duration_s",True)
     n=t/h
     if not np.isfinite(n) or n>999999: raise ControlError("sample limit",code="RESOURCE_LIMIT")
     if abs(n-round(n))>1e-9: raise ControlError("duration must be integral ticks")
-    return np.arange(round(n)+1,dtype=float)*h
+    return round(n)+1
+
+def time_grid(sample_s,duration_s):
+    return np.arange(tick_count(sample_s,duration_s),dtype=float)*sample_s
 
 def forced_response(model,t,u,x0=None):
     s=ss(model);t=array(t);u=array(u)

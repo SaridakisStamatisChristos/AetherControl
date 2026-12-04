@@ -13,7 +13,10 @@
             1,
             0.5
           ],
-          "unit": "mixed(v,omega)"
+          "unit": [
+            "m/s",
+            "rad/s"
+          ]
         }
       },
       {

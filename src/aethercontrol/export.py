@@ -16,6 +16,10 @@ from .schema import canonical
 def digest(path):
     with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
 
+def channel_label(units,name,i):
+    u=units[name]
+    return u if isinstance(u,str) else u[i]
+
 def _figure(t,arrays,units):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -23,7 +27,7 @@ def _figure(t,arrays,units):
     FigureCanvasAgg(fig)
     ax=fig.add_subplot()
     for name,y in arrays.items():
-        for i,col in enumerate(y.T): ax.plot(t,col,label=f"{name}[{i}] ({units[name]})",linewidth=1.5)
+        for i,col in enumerate(y.T): ax.plot(t,col,label=f"{name}[{i}] ({channel_label(units,name,i)})",linewidth=1.5)
     ax.set_xlabel("Time (s)");ax.set_ylabel("Signal (see legend)");ax.grid(alpha=.25)
     if arrays: ax.legend(loc="best",fontsize=8)
     return fig,ax
@@ -60,7 +64,7 @@ def _write(t,arrays,units,out,formats,metadata):
         np.savez_compressed(temp/"arrays.npz",time_s=t,**{k.replace(".","__"):v for k,v in arrays.items()})
         if "csv" in formats:
             with (temp/"signals.csv").open("w",encoding="utf-8",newline="") as f:
-                w=csv.writer(f);w.writerow(["time_s"]+[f"{name}[{i}] ({units[name]})" for name,a in arrays.items() for i in range(a.shape[1])])
+                w=csv.writer(f);w.writerow(["time_s"]+[f"{name}[{i}] ({channel_label(units,name,i)})" for name,a in arrays.items() for i in range(a.shape[1])])
                 for i,now in enumerate(t): w.writerow([now]+[x for a in arrays.values() for x in a[i]])
         if set(formats)&{"svg","png"}:
             fig,_=_figure(t,arrays,units)
