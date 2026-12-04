@@ -1,0 +1,59 @@
+import os
+import time
+import numpy as np
+import pytest
+from aethercontrol.inspection import minmax_indices,uncertainty
+from aethercontrol import simulate
+from aethercontrol.experiments import example
+
+def test_peak_and_uncertainty():
+    y=np.zeros(100_000);y[12345]=37;y[54321]=-12
+    i=minmax_indices(y,200);assert 12345 in i and 54321 in i and len(i)<=402
+    lo,hi=uncertainty(np.array([[2.]]),np.array([[.25]]))
+    np.testing.assert_equal(lo,[[1.5]]);np.testing.assert_equal(hi,[[2.5]])
+
+@pytest.mark.studio
+def test_r7_graph_and_worker(tmp_path,monkeypatch):
+    if os.environ.get("AETHER_STUDIO_REQUIRED")!="1": pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication,QFileDialog
+    from PySide6.QtCore import QTimer
+    import aethercontrol.studio as gui
+    app=QApplication.instance() or QApplication([])
+    p=example("first_order_loop");w=gui.Studio(p);w.resize(1024,768);w.show();app.processEvents()
+    w.move_nodes({"r":[0,0],"e":[240,0],"c":[480,0],"p":[720,0]})
+    assert w.project.digest==p.digest and w.project.file_digest!=p.file_digest
+    w.delete_block("c");assert all("c." not in e["from"] and "c." not in e["to"] for e in w.project.as_dict()["graph"]["edges"])
+    w.undo();assert w.project.digest==p.digest
+    monkeypatch.setattr(QFileDialog,"getOpenFileName",lambda *a:("",""))
+    old=w.project.file_digest;w.open();assert w.project.file_digest==old
+    w.result=simulate(p);w.redraw_plots();w.timeline.setRange(0,500);w.timeline.setValue(100)
+    assert w.detail_cursor.value()==pytest.approx(1)
+    w.editor.insertPlainText(" ");assert "STALE" in w.freshness.text()
+    w.refresh()
+    # Slow bounded chunk uses real simulator. Timer activity and cancellation use the actual worker.
+    ticks=[];timer=QTimer();timer.timeout.connect(lambda:ticks.append(time.monotonic()));timer.start(5)
+    def slow(plan,progress=None,cancel=None):
+        def check(): time.sleep(.002);return cancel()
+        return simulate(plan,progress=progress,cancel=check)
+    monkeypatch.setattr(gui,"simulate",slow)
+    def pump_until(done,limit):
+        deadline=time.monotonic()+limit
+        while not done() and time.monotonic()<deadline: app.processEvents();time.sleep(.001)
+        assert done()
+    for _ in range(20):
+        w.run();pump_until(lambda:len(ticks)>0,1)
+        time.sleep(.01);start=time.monotonic();w.cancel()
+        pump_until(lambda:w.worker is None,2)
+        assert time.monotonic()-start<.25
+        assert w.result is not None and not w.result.complete
+        w.refresh()
+    assert len(ticks)>1
+    timer.stop()
+    w.worker_result(simulate(example("sampled_delay")),w.request)
+    assert w.status.text()=="Discarded stale run"
+    screenshot=tmp_path/"r7-studio.png";assert w.grab().save(str(screenshot))
+    evidence=os.environ.get("AETHER_SCREENSHOT_DIR")
+    if evidence:
+        from pathlib import Path
+        d=Path(evidence);d.mkdir(parents=True,exist_ok=True);assert w.grab().save(str(d/"studio.png"))
+    w.close();app.processEvents()

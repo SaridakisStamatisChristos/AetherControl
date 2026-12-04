@@ -56,7 +56,8 @@ class Diagram(QGraphicsView):
         super().__init__();self.setScene(QGraphicsScene(self));self.ports={};self.nodes={};self.wires=[]
         self.pending=None;self.preview=None
         self.setRenderHint(QPainter.RenderHint.Antialiasing);self.setBackgroundBrush(QBrush(QColor("#172638")))
-        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag);self.pan_origin=None
+        self.setAccessibleName("Causal block diagram; middle mouse pans, wheel zooms, Tab selects node")
         self.scene().selectionChanged.connect(self.selected)
     def selected(self):
         items=self.scene().selectedItems()
@@ -81,6 +82,8 @@ class Diagram(QGraphicsView):
         factor=1.15 if event.angleDelta().y()>0 else 1/1.15
         if .08<self.transform().m11()*factor<8: self.scale(factor,factor)
     def mousePressEvent(self,event):
+        if event.button()==Qt.MouseButton.MiddleButton:
+            self.pan_origin=event.position().toPoint();event.accept();return
         item=self.itemAt(event.position().toPoint())
         if isinstance(item,Port) and item.output:
             self.pending=item
@@ -88,10 +91,15 @@ class Diagram(QGraphicsView):
             event.accept();return
         super().mousePressEvent(event)
     def mouseMoveEvent(self,event):
+        if self.pan_origin is not None:
+            point=event.position().toPoint();delta=point-self.pan_origin;self.pan_origin=point
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value()-delta.x());self.verticalScrollBar().setValue(self.verticalScrollBar().value()-delta.y());event.accept();return
         if self.pending is not None:
             path=QPainterPath(self.pending.scenePos());path.lineTo(self.mapToScene(event.position().toPoint()));self.preview.setPath(path);return
         super().mouseMoveEvent(event)
     def mouseReleaseEvent(self,event):
+        if self.pan_origin is not None:
+            self.pan_origin=None;event.accept();return
         if self.pending is not None:
             a=self.pending;self.scene().removeItem(self.preview);self.preview=None;self.pending=None
             b=self.itemAt(event.position().toPoint())
@@ -99,6 +107,9 @@ class Diagram(QGraphicsView):
             event.accept();return
         super().mouseReleaseEvent(event)
     def keyPressEvent(self,event):
+        if event.key()==Qt.Key.Key_Tab and self.nodes:
+            items=list(self.nodes.values());current=self.scene().selectedItems();i=items.index(current[0]) if current and current[0] in items else -1
+            self.scene().clearSelection();items[(i+1)%len(items)].setSelected(True);event.accept();return
         if event.key()==Qt.Key.Key_Delete:
             items=self.scene().selectedItems()
             if items and isinstance(items[0],Node): self.delete_requested.emit(items[0].block["id"])

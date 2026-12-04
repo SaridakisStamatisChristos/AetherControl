@@ -15,7 +15,9 @@ from .graph import compile_graph,simulate,validate_draft
 from .export import export_run,channel_label
 from .diagram import Diagram
 from .visual import descriptor,draw_scene
-from .analysis import frequency_response,stability,root_locus
+from .analysis import frequency_response,stability,root_locus,zeros
+from .inspection import derived_signals
+from time import monotonic
 
 class Worker(QThread):
     completed=Signal(object,int)
@@ -38,7 +40,7 @@ class Studio(QMainWindow):
         super().__init__();self.setWindowTitle("AetherControl — Scientific Workbench");self.resize(1440,900)
         self.project=project or example("first_order_loop");self.saved_digest=self.project.file_digest
         self.result=None;self.previous=None;self.worker=None;self.request=0;self.queued=None;self.closing=False
-        self.history=[];self.future=[];self.editor_dirty=False;self.updating=False
+        self.history=[];self.future=[];self.editor_dirty=False;self.updating=False;self.play_origin=0.;self.play_start=0.
         self.setStyleSheet("QMainWindow,QWidget { background:#172638;color:#e0eaf2; } QPlainTextEdit,QTableWidget,QComboBox { background:#203449;color:#e0eaf2; } QPushButton { background:#29435c;border:1px solid #58758b;padding:5px;border-radius:4px; } QPushButton:hover { background:#375772; }")
         toolbar=QToolBar("Project");self.addToolBar(toolbar)
         for label,cb,shortcut in [("New",self.new,"Ctrl+N"),("Open",self.open,"Ctrl+O"),("Save",self.save,"Ctrl+S"),("Undo",self.undo,"Ctrl+Z"),("Redo",self.redo,"Ctrl+Y"),("Run",self.run,"Ctrl+R"),("Cancel",self.cancel,"Esc"),("Export",self.export,None)]:
@@ -62,6 +64,7 @@ class Studio(QMainWindow):
         b=QPushButton("Play / pause");b.clicked.connect(self.play);row.addWidget(b)
         self.speed=QComboBox();self.speed.addItems(["0.25","0.5","1","2","4"]);self.speed.setCurrentText("1");row.addWidget(self.speed)
         self.compare=QCheckBox("Compare previous matching run");self.compare.toggled.connect(self.redraw_plots);row.addWidget(self.compare)
+        self.freshness=QLabel("No recorded run");layout.addWidget(self.freshness)
         self.status=QLabel("Simulation only — not hardware-certified");self.status.setWordWrap(True);layout.addWidget(self.status)
         left=QWidget();ll=QVBoxLayout(left)
         self.palette=QComboBox();self.palette.addItems(["constant","step","ramp","sine","seeded_noise","gain","sum","saturation","unit_delay","integrator","pid","plant","state_feedback","observer","kalman","pendulum","unicycle"]);ll.addWidget(self.palette)
@@ -83,15 +86,24 @@ class Studio(QMainWindow):
         bottom=QWidget();bl=QVBoxLayout(bottom)
         self.plot=pg.PlotWidget();self.plot.setLabel("bottom","Time",units="s");self.plot.setLabel("left","Recorded signal");self.plot.addLegend();bl.addWidget(self.plot)
         self.cursor=pg.InfiniteLine(angle=90,movable=False);self.plot.addItem(self.cursor)
+        self.detail_plot=pg.PlotWidget();self.detail_plot.setLabel("bottom","Time",units="s");self.detail_plot.setLabel("left","Derived channels (legend units)");self.detail_plot.addLegend();self.detail_plot.setXLink(self.plot);bl.addWidget(self.detail_plot)
+        self.detail_cursor=pg.InfiniteLine(angle=90,movable=False);self.detail_plot.addItem(self.detail_cursor)
         bd=QDockWidget("Synchronized traces",self);bd.setWidget(bottom);self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea,bd)
         self.timer=QTimer(self);self.timer.timeout.connect(self.advance)
         self.editor.textChanged.connect(self.changed);self.tabs.currentChanged.connect(lambda _:self.scrub(self.timeline.value()))
         self.selected_id="";self.matrices={}
         self.refresh()
 
+    def update_freshness(self):
+        if self.result is None: message="No recorded run"
+        elif self.editor_dirty or self.result.project_digest!=self.project.digest: message="STALE — recorded run belongs to an earlier revision"
+        elif not self.result.complete: message="PARTIAL — "+str(self.result.diagnostics)
+        else: message="Current complete recorded run"
+        self.freshness.setText(message)
+
     def changed(self):
         if not self.updating:
-            self.editor_dirty=True;self.status.setText("Unapplied edits — recorded results are stale")
+            self.editor_dirty=True;self.status.setText("Unapplied edits — recorded results are stale");self.update_freshness()
 
     def refresh(self,fit=True):
         self.updating=True
@@ -104,6 +116,7 @@ class Studio(QMainWindow):
             self.model_select.blockSignals(False);self.populate_matrices()
             self.setWindowTitle("AetherControl — "+self.project.as_dict()["title"]+(" *" if self.project.file_digest!=self.saved_digest else ""))
         finally: self.updating=False
+        self.update_freshness()
 
     def commit(self,p,fit=True):
         validate_draft(p)
@@ -124,7 +137,7 @@ class Studio(QMainWindow):
     def apply(self):
         try:
             p=Project.from_dict(json.loads(self.editor.toPlainText(),object_pairs_hook=unique,parse_constant=reject_constant));self.commit(p);self.editor_dirty=False
-            self.status.setText("Project draft accepted; Run requires every input connected");return True
+            self.update_freshness();self.status.setText("Project draft accepted; Run requires every input connected");return True
         except Exception as e: self.status.setText(str(e));return False
 
     def new(self):
@@ -213,6 +226,10 @@ class Studio(QMainWindow):
         m=ms[0];s=parse_model(m);self.model_info.setText(f"{s.domain} | n={s.n}, m={s.m}, p={s.p} | sample={s.sample_s}")
         for key in ("A","B","C","D") if m["kind"]=="state_space" else ("numerator","denominator"):
             a=np.asarray(m[key]);a=np.atleast_2d(a);table=QTableWidget(*a.shape)
+            if key in ("A","B","C","D"):
+                rows={"A":"states","B":"states","C":"outputs","D":"outputs"}[key];cols={"A":"states","B":"inputs","C":"states","D":"inputs"}[key]
+                def labels(k,count): return [v["name"]+" ("+v["unit"]+")" for v in m[k]] if k in m else [f"{k}[{i}]" for i in range(count)]
+                table.setVerticalHeaderLabels(labels(rows,a.shape[0]));table.setHorizontalHeaderLabels(labels(cols,a.shape[1]))
             for i,j in np.ndindex(a.shape): table.setItem(i,j,QTableWidgetItem(str(a[i,j])))
             table.setAccessibleName(key);self.matrix_tabs.addTab(table,key);self.matrices[key]=table
 
@@ -230,13 +247,16 @@ class Studio(QMainWindow):
             m=next(m for m in self.project.as_dict()["models"] if m["id"]==self.model_select.currentText());s=parse_model(m)
             self.analysis_figure.clear();kind=self.analysis_kind.currentText()
             if kind=="Bode":
-                max_w=min(1e3,np.pi/s.sample_s) if s.sample_s else 1e3;w=np.geomspace(max_w/1e6,max_w,500);f=frequency_response(s,w)
+                max_w=min(1e3,np.pi/s.sample_s) if s.sample_s else 1e3;w=np.unique(np.r_[np.geomspace(max_w/1e6,max_w,500),[1.] if max_w>=1 else []]);f=frequency_response(s,w)
                 a,b=self.analysis_figure.subplots(2,1,sharex=True)
                 for i,j in np.ndindex((s.p,s.m)):
                     a.semilogx(w,f["db"][:,i,j],label=f"G{i+1}{j+1}");b.semilogx(w,f["phase_deg"][:,i,j])
                 a.set_ylabel("Magnitude (dB)");b.set_ylabel("Phase (deg)");b.set_xlabel("Angular frequency (rad/s)");a.legend()
             elif kind=="Poles":
-                a=self.analysis_figure.add_subplot();st=stability(s);p=st["poles"];a.scatter(p.real,p.imag,marker="x")
+                a=self.analysis_figure.add_subplot();st=stability(s);p=st["poles"];a.scatter(p.real,p.imag,marker="x",label="Internal poles")
+                if (s.m,s.p)==(1,1):
+                    z=zeros(s);a.scatter(z.real,z.imag,facecolors="none",edgecolors="C1",label="Zeros")
+                a.legend()
                 if s.domain=="discrete":
                     theta=np.linspace(0,2*np.pi,200);a.plot(np.cos(theta),np.sin(theta),"--");a.set_aspect("equal")
                 else: a.axvline(0,color="black",linestyle="--")
@@ -291,13 +311,20 @@ class Studio(QMainWindow):
         if self.editor_dirty or r.project_digest!=self.project.digest:
             self.status.setText("Discarded stale run");return
         if self.result is not None and self.result.complete: self.previous=self.result
-        self.result=r;self.redraw_plots();self.timeline.setRange(0,max(0,len(r.time_s)-1));self.timeline.setValue(0)
+        self.result=r;self.update_freshness();self.redraw_plots();self.timeline.setRange(0,max(0,len(r.time_s)-1));self.timeline.setValue(0)
         self.status.setText(f"{len(r.time_s)} samples; "+("complete" if r.complete else str(r.diagnostics)))
         self.scrub(0)
 
     def redraw_plots(self,*_):
         if self.result is None: return
-        r=self.result;self.plot.clear();self.plot.addItem(self.cursor)
+        r=self.result;self.plot.removeItem(self.cursor);self.plot.clear();self.plot.addItem(self.cursor)
+        self.detail_plot.removeItem(self.detail_cursor);self.detail_plot.clear();self.detail_plot.addItem(self.detail_cursor)
+        for i,(name,values,unit) in enumerate(derived_signals(r)):
+            if "±1σ" in name:
+                lo=self.detail_plot.plot(r.time_s,values[:,0],pen=pg.intColor(i),name=name+" ("+str(unit)+")")
+                hi=self.detail_plot.plot(r.time_s,values[:,1],pen=pg.intColor(i));self.detail_plot.addItem(pg.FillBetweenItem(lo,hi,brush=pg.mkBrush(80,160,210,65)))
+            else:
+                for j,y in enumerate(values.T): self.detail_plot.plot(r.time_s,y,name=f"{name}[{j}] ({unit})",pen=pg.intColor(i+j))
         for i,(name,a) in enumerate(r.arrays.items()):
             for j,y in enumerate(a.T):
                 curve=self.plot.plot(r.time_s,y,name=f"{name}[{j}] ({channel_label(r.units,name,j)})",pen=pg.intColor(i*3+j));curve.setDownsampling(auto=True,method="peak")
@@ -308,7 +335,7 @@ class Studio(QMainWindow):
 
     def scrub(self,k):
         if self.result is None or k>=len(self.result.time_s): return
-        r=self.result;t=r.time_s[k];self.cursor.setValue(t)
+        r=self.result;t=r.time_s[k];self.cursor.setValue(t);self.detail_cursor.setValue(t);self.update_freshness()
         values=" | ".join(f"{n}={np.array2string(a[k],precision=4)}" for n,a in r.arrays.items())
         stale="STALE | " if self.editor_dirty or r.project_digest!=self.project.digest else ""
         self.status.setText(f"{stale}t={t:.4f} s | "+values+("" if r.complete else " | PARTIAL"))
@@ -318,15 +345,19 @@ class Studio(QMainWindow):
 
     def advance(self):
         if self.result is None: return
-        stride=max(1,round(.033*float(self.speed.currentText())/self.result.config.sample_s))
-        self.timeline.setValue((self.timeline.value()+stride)%(self.timeline.maximum()+1))
+        if not len(self.result.time_s): return
+        elapsed=(monotonic()-self.play_start)*float(self.speed.currentText())
+        now=self.play_origin+elapsed;end=float(self.result.time_s[-1])
+        if now>=end: self.timer.stop();now=end
+        self.timeline.setValue(min(self.timeline.maximum(),int(now/self.result.config.sample_s+1e-9)))
 
     def play(self):
         if self.timer.isActive(): self.timer.stop()
-        else: self.timer.start(33)
+        elif self.result is not None and len(self.result.time_s):
+            self.play_origin=float(self.result.time_s[self.timeline.value()]);self.play_start=monotonic();self.timer.start(33)
 
     def export(self):
-        if self.worker and self.worker.isRunning(): self.status.setText("Finish current job first");return
+        if self.worker is not None: self.status.setText("Finish current job first");return
         if self.result is None or not self.result.complete or self.editor_dirty or self.result.project_digest!=self.project.digest:
             self.status.setText("A completed current-revision run is required");return
         path,_=QFileDialog.getSaveFileName(self,"New export directory",str(Path.cwd()/"export"))
@@ -337,7 +368,7 @@ class Studio(QMainWindow):
             self.request+=1;self.start_worker(self.project,self.request,path,self.result,formats)
 
     def closeEvent(self,event):
-        if self.worker and self.worker.isRunning():
+        if self.worker is not None:
             self.closing=True;self.cancel();event.ignore();return
         self.timer.stop();event.accept()
 
