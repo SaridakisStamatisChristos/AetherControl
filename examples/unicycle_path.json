@@ -1,0 +1,70 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "unicycle_path",
+  "title": "unicycle path",
+  "models": [],
+  "graph": {
+    "blocks": [
+      {
+        "id": "u",
+        "kind": "constant",
+        "params": {
+          "value": [
+            1,
+            0.5
+          ],
+          "unit": [
+            "m/s",
+            "rad/s"
+          ]
+        }
+      },
+      {
+        "id": "p",
+        "kind": "unicycle",
+        "params": {
+          "x0": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "u.out",
+        "to": "p.in"
+      }
+    ],
+    "probes": [
+      "p.out"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "RK45",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {
+    "positions": {
+      "u": [
+        0,
+        0
+      ],
+      "p": [
+        150,
+        0
+      ]
+    }
+  },
+  "extensions": {
+    "aether.control.visual": {
+      "kind": "unicycle",
+      "signal": "p.out"
+    }
+  }
+}

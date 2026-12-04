@@ -1,0 +1,345 @@
+{
+  "schema": "aether.control.evidence/1",
+  "scope": "A1-F5",
+  "state": "PARTIAL",
+  "evidence": {
+    "observed_revision": "54892d6370fae6e180e66fae4de2f190e10e4243",
+    "observed_full_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47333827260",
+    "observed_scoped_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47333827338",
+    "observed": {
+      "ubuntu_py311": "77 passed; offline smoke passed",
+      "ubuntu_py312": "77 passed; offline smoke passed",
+      "windows_py311": "76 passed; one legacy FFmpeg decoding option failure; offline smoke passed",
+      "windows_py312": "76 passed; one legacy FFmpeg decoding option failure; offline smoke passed"
+    },
+    "new_revision": "701b9eb24d4b446124506595d9c9710451a0bb7b",
+    "new_full_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47334336591",
+    "new_scoped_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47334336549",
+    "new_result": "not asserted; inspect actual checks",
+    "command": "python -m pytest -q (required studio and media enabled in qualification jobs)",
+    "manual_desktop": "UNVERIFIED",
+    "reference_benchmark": "UNVERIFIED",
+    "merge": "Owner authorized regular merge as release candidate; no full handoff waiver",
+    "r7": {
+      "baseline": "7bad64d731f68768ee246b3fbe71dbf106a1a59c",
+      "baseline_run": "47334614168",
+      "baseline_result": "all four OS/Python jobs success",
+      "core_head": "8334de975940354912d34dec412094362b90a4fd",
+      "core_run": "47336257094",
+      "core_result": "118 passed, 3 deselected; Qt/media pending",
+      "repairs": [
+        {
+          "cause": "overescaped extension namespace regex",
+          "repair": "9140749",
+          "reverification": "114 core tests passed at 9140749"
+        },
+        {
+          "cause": "bitwise equality assertion for numerical SVD",
+          "repair": "9140749",
+          "reverification": "declared analytic tolerance; core passed"
+        },
+        {
+          "cause": "unused Project import in new F tests",
+          "repair": "8334de9",
+          "reverification": "118 core tests passed"
+        }
+      ],
+      "desktop": "PASS at 7ab10ea native QWidget trace replacement; physical desktop unverified",
+      "reference_machine": "unavailable; harness supplied"
+    },
+    "qualified_release_candidate": {
+      "revision": "7ab10ea66b67f33bf06d2fe40a0a18161b19a247",
+      "full_run": 47345527351,
+      "scoped_run": 47345527247,
+      "results": {
+        "ubuntu_py311": 128,
+        "ubuntu_py312": 128,
+        "windows_py311": 128,
+        "windows_py312": 128
+      },
+      "scoped_core": 124,
+      "scoped_studio_media": 4,
+      "core_only_offline": "PASS all four",
+      "socket_guard": "PASS all four",
+      "desktop_lifecycle": "PASS automated 20 cycles and 250 ms budget",
+      "warnings_per_full_lane": 15,
+      "manual_desktop": "UNVERIFIED",
+      "reference_benchmark": "UNVERIFIED",
+      "sibling_runtime": "UNVERIFIED"
+    }
+  },
+  "packets": [
+    {
+      "id": "A1",
+      "title": "Repository/platform",
+      "state": "PARTIAL",
+      "implementation": "Installed-wheel and offline smoke on Ubuntu and Windows; locked wheelhouse; CLI doctor.",
+      "remaining": "Core-only wheel verified all four lanes; remaining typing evidence."
+    },
+    {
+      "id": "A2",
+      "title": "Schema/persistence",
+      "state": "PARTIAL",
+      "implementation": "22 malformed fixtures; semantic digest; injected replace failure. R7: 100 finite JSON roundtrips and malicious oversized NPY header rejection.",
+      "remaining": "Broader property and compressed-payload adversaries."
+    },
+    {
+      "id": "A3",
+      "title": "Models",
+      "state": "PARTIAL",
+      "implementation": "Static MIMO gain and analytic transfer response; physical parameter checks; tiny feedthrough regression. R7: Motor hand derivative, pendulum rest and invalid parameter tests.",
+      "remaining": "Remaining hand-calculated derivative and pathological normalization cases."
+    },
+    {
+      "id": "A4",
+      "title": "Timebase",
+      "state": "PARTIAL",
+      "implementation": "Tick limits, complete/partial arrays and deterministic source RNG; seed/prefix tests added at 701b9eb. R7: Nonfinite prefix and exact tick checks.",
+      "remaining": "Overflow/allocation preflight and deterministic prefix tests passed; exhaustive boundary coverage not asserted."
+    },
+    {
+      "id": "A5",
+      "title": "Oracles",
+      "state": "PARTIAL",
+      "implementation": "Independent scalar, physical and covariance references; deliberate sign-mutant rejection.",
+      "remaining": "Full fixture-to-requirement trace and comprehensive clock mutation evidence."
+    },
+    {
+      "id": "B1",
+      "title": "Held-input LTI",
+      "state": "PARTIAL",
+      "implementation": "Exact scalar, singular integrator, double-integrator, geometric recurrence tests. R7: Small h and exponential overflow tests.",
+      "remaining": "Extreme-step and nonfinite exponential adversaries."
+    },
+    {
+      "id": "B2",
+      "title": "Responses",
+      "state": "PARTIAL",
+      "implementation": "Step, impulse Dirac handling and forced recurrence; public dispatcher added. R7: MIMO arbitrary held-input and channel validation.",
+      "remaining": "MIMO arbitrary held-input and nonuniform-clock tests passed; broader response coverage not asserted."
+    },
+    {
+      "id": "B3",
+      "title": "Frequency",
+      "state": "PARTIAL",
+      "implementation": "First-order amplitude/phase, singular-frequency mask, complex and singular-value calculation. R7: Discrete analytic response, negative static gain, MIMO singular values and zero mask.",
+      "remaining": "All MIMO/negative-gain/zero/Nyquist oracle and plot agreement cases."
+    },
+    {
+      "id": "B4",
+      "title": "Stability/ranks",
+      "state": "PARTIAL",
+      "implementation": "Internal eigenvalues, boundary/uncertain classification and SVD ranks. R7: Internal hidden unstable modes and PBH diagnostics.",
+      "remaining": "Hidden-unstable, near-defective, PBH and complete classification fixtures."
+    },
+    {
+      "id": "B5",
+      "title": "Interconnections",
+      "state": "PARTIAL",
+      "implementation": "Feedback, root locus and finite-grid margins checked analytically. R7: Series/parallel APIs, DC and missing crossover tests.",
+      "remaining": "Series/parallel public interface and multi-crossing/cancellation adversaries."
+    },
+    {
+      "id": "C1",
+      "title": "Typed registry",
+      "state": "PARTIAL",
+      "implementation": "Typed vector ports, unit validation, malformed graph cases. R7: Signed vector sum, 2→3 gain and fan-out.",
+      "remaining": "Complete vector signed-sum/fan-out and registry mutation tests."
+    },
+    {
+      "id": "C2",
+      "title": "Causality",
+      "state": "PARTIAL",
+      "implementation": "Feedthrough-cycle rejection, stable graph schedule and 30 permutations. R7: Delayed feedback and simultaneous old-state integrator tests.",
+      "remaining": "Delayed-loop and simultaneous two-integrator oracles passed; broader schedule coverage not asserted."
+    },
+    {
+      "id": "C3",
+      "title": "Network simulation",
+      "state": "PARTIAL",
+      "implementation": "501-point sampled loop and analytic circular unicycle trajectory. R7: Exact final tick and detached project mutation tests.",
+      "remaining": "Mutation during run, nonfinite-prefix and all clock adversaries."
+    },
+    {
+      "id": "C4",
+      "title": "PID",
+      "state": "PARTIAL",
+      "implementation": "Hand recurrence, derivative filter, clamping/back-calculation and negative sign tests. R7: Explicit initial derivative/measurement and final-tick no-advance.",
+      "remaining": "Full final-tick and initial derivative/measurement parameter coverage."
+    },
+    {
+      "id": "C5",
+      "title": "Tuning",
+      "state": "PARTIAL",
+      "implementation": "Grid search, numeric indexed sweep, response metrics. R7: Invalid trial diagnostics, hand metrics, sweep standalone equivalence.",
+      "remaining": "Complete invalid trials, metric oracle and sweep provenance cases."
+    },
+    {
+      "id": "D1",
+      "title": "Control design",
+      "state": "PARTIAL",
+      "implementation": "CARE/DARE, pole placement, equilibrium and residual checks. R7: Sampled closed-loop pole API and infeasibility tests.",
+      "remaining": "All infeasible/ill-conditioned and target-pole fixture gates."
+    },
+    {
+      "id": "D2",
+      "title": "Observer",
+      "state": "PARTIAL",
+      "implementation": "Scalar error decay and observer gain API. R7: Independent estimated-state feedback augmented recurrence.",
+      "remaining": "Independent augmented observer-feedback recurrence and unobservable adversaries."
+    },
+    {
+      "id": "D3",
+      "title": "Kalman",
+      "state": "PARTIAL",
+      "implementation": "Joseph update, missing measurement SDK, 1000-step covariance and 200-trial bootstrap. R7: Process noise, missing ticks, innovation/NIS/measurement validity.",
+      "remaining": "Process noise/missing measurement tests passed; dimensional covariance graph scope remains limited."
+    },
+    {
+      "id": "D4",
+      "title": "Physical library",
+      "state": "PARTIAL",
+      "implementation": "Energy, motor equilibrium, pendulum period and circular unicycle tests. R7: Straight unicycle, motor and pendulum invalid parameter tests.",
+      "remaining": "Remaining straight path and invalid physical parameter oracles."
+    },
+    {
+      "id": "D5",
+      "title": "Gallery",
+      "state": "PARTIAL",
+      "implementation": "15 editable examples run through public kernel; per-template parameter edit tests added at 701b9eb. R7: Documented all fifteen templates and invariants.",
+      "remaining": "All fifteen editable template tests passed; independent invariant completeness not asserted."
+    },
+    {
+      "id": "E1",
+      "title": "Workspace",
+      "state": "PARTIAL",
+      "implementation": "Actual offscreen edit, save/reload, undo and screenshot test. R7: Matrix labels, stale status and dialog cancellation test.",
+      "remaining": "Offscreen screenshot and dialog cancellation tests passed; physical display smoke unverified."
+    },
+    {
+      "id": "E2",
+      "title": "Canvas",
+      "state": "PARTIAL",
+      "implementation": "Native drag/port canvas, invalid connection rejection, layout editing. R7: Pan, keyboard node selection, layout/delete undo test.",
+      "remaining": "Full GUI wiring, overlap/delete, keyboard and layout-only invariance tests."
+    },
+    {
+      "id": "E3",
+      "title": "Plots",
+      "state": "PARTIAL",
+      "implementation": "Recorded cursor, compare, Bode/poles/root locus plots. R7: Linked diagnostic charts and estimate ±sqrt(P) bands, peak decimation oracle.",
+      "remaining": "Native renderer extrema/gap, linked ranges, comparison and uncertainty tests passed; broader visual inspection unverified."
+    },
+    {
+      "id": "E4",
+      "title": "Animation",
+      "state": "PARTIAL",
+      "implementation": "Recorded-state geometry and real 60-frame physical video. R7: Recorded-time monotonic playback.",
+      "remaining": "Full camera/interpolation/scale/angle adversarial matrix."
+    },
+    {
+      "id": "E5",
+      "title": "Worker",
+      "state": "PARTIAL",
+      "implementation": "Worker jobs, cancel, run IDs and stale state handling. R7: 20-cycle bounded worker lifecycle test; not yet observed passing.",
+      "remaining": "20 cycles and 250 ms automated acceptance passed; physical desktop responsiveness unverified."
+    },
+    {
+      "id": "F1",
+      "title": "SDK/CLI",
+      "state": "PARTIAL",
+      "implementation": "Installed package, doctor, simulation and scientific commands; analysis dispatcher and installed command equivalence tests added. R7: CLI tune/exchange, structured errors and installed exit-code tests.",
+      "remaining": "Installed core-only isolation and exit-code tests passed; remaining full API/diagnostic coverage not asserted."
+    },
+    {
+      "id": "F2",
+      "title": "Exports",
+      "state": "PARTIAL",
+      "implementation": "Scientific manifests, real PNG/SVG/CSV/NPZ/MP4, FFprobe, actual frame decode on Ubuntu. R7: CSV exact roundtrip and cancellation/absent encoder tests.",
+      "remaining": "Windows decode repair and real MP4 tests passed all four lanes; broader encoder/path adversaries remain."
+    },
+    {
+      "id": "F3",
+      "title": "Exchange",
+      "state": "PARTIAL",
+      "implementation": "Standalone model/time-series roundtrips and corrupt/path/version checks. R7: Five local peer fixtures, table and inert figure manifest.",
+      "remaining": "Five local peer fixtures passed; actual sibling runtime interoperability UNVERIFIED."
+    },
+    {
+      "id": "F4",
+      "title": "Install",
+      "state": "PARTIAL",
+      "implementation": "Four OS/Python exact locks; hashed wheelhouse; offline smoke passed all four on 54892d6. R7: Output preservation test.",
+      "remaining": "All four isolated core-only and full offline install smokes passed; repeated/read-only installation and manual desktop remain."
+    },
+    {
+      "id": "F5",
+      "title": "Release",
+      "state": "PARTIAL",
+      "implementation": "Full four-lane matrix executed, evidence artifacts preserved; earlier two Ubuntu lanes passed 77 tests each. R7: Reference-host benchmark harness, screenshot artifact collection, bounded CI diagnostics.",
+      "remaining": "Exact functional head passed all four lanes; MIT selected by owner delegation. Manual desktop, reference benchmark and stricter ledger obligations remain."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R01",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R02",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R03",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R04",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R05",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R06",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R07",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R08",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R09",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R10",
+      "state": "PARTIAL",
+      "rationale": "Advanced campaigns G–L remain reserved; no implementation authorized."
+    },
+    {
+      "id": "R11",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    },
+    {
+      "id": "R12",
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
+    }
+  ]
+}

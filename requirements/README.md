@@ -1,0 +1,2 @@
+# Platform constraints
+linux-py312.txt was observed in the successful Linux 3.12 studio/media job 145039859616 (head cdf8f58860ba6c67edcbcf6f5ca1bd930951dbbc). The F5 qualification matrix emits exact wheel locks and hash manifests for each platform/Python pair. Do not treat unobserved platforms as qualified or copy Linux locks blindly to Windows. Wheelhouse installation is offline and verifies its exact platform and wheel hashes. Build backend dependencies are separately resolved during wheel construction.

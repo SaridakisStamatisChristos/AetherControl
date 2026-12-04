@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AetherControl project v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "models",
+    "graph",
+    "run"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.control.project/1"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "type": "string"
+    },
+    "models": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "domain"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": [
+              "state_space",
+              "transfer_function"
+            ]
+          },
+          "domain": {
+            "enum": [
+              "continuous",
+              "discrete"
+            ]
+          },
+          "sample_s": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "A": {
+            "$ref": "#/$defs/matrix"
+          },
+          "B": {
+            "$ref": "#/$defs/matrix"
+          },
+          "C": {
+            "$ref": "#/$defs/matrix"
+          },
+          "D": {
+            "$ref": "#/$defs/matrix"
+          },
+          "numerator": {
+            "$ref": "#/$defs/vector"
+          },
+          "denominator": {
+            "$ref": "#/$defs/vector"
+          },
+          "states": {
+            "$ref": "#/$defs/metadata"
+          },
+          "inputs": {
+            "$ref": "#/$defs/metadata"
+          },
+          "outputs": {
+            "$ref": "#/$defs/metadata"
+          }
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blocks",
+        "edges",
+        "probes"
+      ],
+      "properties": {
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "params"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "constant",
+                  "step",
+                  "ramp",
+                  "sine",
+                  "seeded_noise",
+                  "gain",
+                  "state_feedback",
+                  "sum",
+                  "unit_delay",
+                  "integrator",
+                  "saturation",
+                  "plant",
+                  "pendulum",
+                  "unicycle",
+                  "pid",
+                  "observer",
+                  "kalman"
+                ]
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 64000,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "probes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_s",
+        "duration_s"
+      ],
+      "properties": {
+        "sample_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "solver": {
+          "enum": [
+            "zoh",
+            "RK45",
+            "DOP853",
+            "Radau",
+            "BDF"
+          ]
+        },
+        "rtol": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "atol_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "positions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "theme": {
+          "type": "string"
+        },
+        "display_units": {
+          "type": "object"
+        }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+    },
+    "vector": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "matrix": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/vector"
+      }
+    },
+    "metadata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "unit"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    }
+  }
+}
