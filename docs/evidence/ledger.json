@@ -19,7 +19,7 @@
     "command": "python -m pytest -q (required studio and media enabled in qualification jobs)",
     "manual_desktop": "UNVERIFIED",
     "reference_benchmark": "UNVERIFIED",
-    "merge": "not authorized",
+    "merge": "Owner authorized regular merge as release candidate; no full handoff waiver",
     "r7": {
       "baseline": "7bad64d731f68768ee246b3fbe71dbf106a1a59c",
       "baseline_run": "47334614168",
@@ -44,8 +44,28 @@
           "reverification": "118 core tests passed"
         }
       ],
-      "desktop": "New lifecycle gate still unverified; bounded timeout and diagnostic traceback added",
+      "desktop": "PASS at 7ab10ea native QWidget trace replacement; physical desktop unverified",
       "reference_machine": "unavailable; harness supplied"
+    },
+    "qualified_release_candidate": {
+      "revision": "7ab10ea66b67f33bf06d2fe40a0a18161b19a247",
+      "full_run": 47345527351,
+      "scoped_run": 47345527247,
+      "results": {
+        "ubuntu_py311": 128,
+        "ubuntu_py312": 128,
+        "windows_py311": 128,
+        "windows_py312": 128
+      },
+      "scoped_core": 124,
+      "scoped_studio_media": 4,
+      "core_only_offline": "PASS all four",
+      "socket_guard": "PASS all four",
+      "desktop_lifecycle": "PASS automated 20 cycles and 250 ms budget",
+      "warnings_per_full_lane": 15,
+      "manual_desktop": "UNVERIFIED",
+      "reference_benchmark": "UNVERIFIED",
+      "sibling_runtime": "UNVERIFIED"
     }
   },
   "packets": [
@@ -54,7 +74,7 @@
       "title": "Repository/platform",
       "state": "PARTIAL",
       "implementation": "Installed-wheel and offline smoke on Ubuntu and Windows; locked wheelhouse; CLI doctor.",
-      "remaining": "Explicit core-only missing-Qt installed-wheel and typing evidence."
+      "remaining": "Core-only wheel verified all four lanes; remaining typing evidence."
     },
     {
       "id": "A2",
@@ -75,7 +95,7 @@
       "title": "Timebase",
       "state": "PARTIAL",
       "implementation": "Tick limits, complete/partial arrays and deterministic source RNG; seed/prefix tests added at 701b9eb. R7: Nonfinite prefix and exact tick checks.",
-      "remaining": "Full overflow and allocation adversaries; latest tests not yet observed."
+      "remaining": "Overflow/allocation preflight and deterministic prefix tests passed; exhaustive boundary coverage not asserted."
     },
     {
       "id": "A5",
@@ -96,7 +116,7 @@
       "title": "Responses",
       "state": "PARTIAL",
       "implementation": "Step, impulse Dirac handling and forced recurrence; public dispatcher added. R7: MIMO arbitrary held-input and channel validation.",
-      "remaining": "Complete MIMO/arbitrary-held-input and nonuniform-clock gate."
+      "remaining": "MIMO arbitrary held-input and nonuniform-clock tests passed; broader response coverage not asserted."
     },
     {
       "id": "B3",
@@ -131,7 +151,7 @@
       "title": "Causality",
       "state": "PARTIAL",
       "implementation": "Feedthrough-cycle rejection, stable graph schedule and 30 permutations. R7: Delayed feedback and simultaneous old-state integrator tests.",
-      "remaining": "Explicit delayed-loop and two-integrator cascade oracle."
+      "remaining": "Delayed-loop and simultaneous two-integrator oracles passed; broader schedule coverage not asserted."
     },
     {
       "id": "C3",
@@ -173,7 +193,7 @@
       "title": "Kalman",
       "state": "PARTIAL",
       "implementation": "Joseph update, missing measurement SDK, 1000-step covariance and 200-trial bootstrap. R7: Process noise, missing ticks, innovation/NIS/measurement validity.",
-      "remaining": "Graph process noise/missing measurement support and dimensional covariance scope."
+      "remaining": "Process noise/missing measurement tests passed; dimensional covariance graph scope remains limited."
     },
     {
       "id": "D4",
@@ -187,14 +207,14 @@
       "title": "Gallery",
       "state": "PARTIAL",
       "implementation": "15 editable examples run through public kernel; per-template parameter edit tests added at 701b9eb. R7: Documented all fifteen templates and invariants.",
-      "remaining": "Latest per-template tests and documentation of all independent invariants."
+      "remaining": "All fifteen editable template tests passed; independent invariant completeness not asserted."
     },
     {
       "id": "E1",
       "title": "Workspace",
       "state": "PARTIAL",
       "implementation": "Actual offscreen edit, save/reload, undo and screenshot test. R7: Matrix labels, stale status and dialog cancellation test.",
-      "remaining": "Manual display smoke, cancellation dialogs, saved screenshot artifacts."
+      "remaining": "Offscreen screenshot and dialog cancellation tests passed; physical display smoke unverified."
     },
     {
       "id": "E2",
@@ -208,7 +228,7 @@
       "title": "Plots",
       "state": "PARTIAL",
       "implementation": "Recorded cursor, compare, Bode/poles/root locus plots. R7: Linked diagnostic charts and estimate ±sqrt(P) bands, peak decimation oracle.",
-      "remaining": "Covariance uncertainty band, complete min/max decimation and linked-axis gates."
+      "remaining": "Native renderer extrema/gap, linked ranges, comparison and uncertainty tests passed; broader visual inspection unverified."
     },
     {
       "id": "E4",
@@ -222,42 +242,42 @@
       "title": "Worker",
       "state": "PARTIAL",
       "implementation": "Worker jobs, cancel, run IDs and stale state handling. R7: 20-cycle bounded worker lifecycle test; not yet observed passing.",
-      "remaining": "250 ms cancellation, 20 lifecycle iterations and actual desktop responsiveness."
+      "remaining": "20 cycles and 250 ms automated acceptance passed; physical desktop responsiveness unverified."
     },
     {
       "id": "F1",
       "title": "SDK/CLI",
       "state": "PARTIAL",
       "implementation": "Installed package, doctor, simulation and scientific commands; analysis dispatcher and installed command equivalence tests added. R7: CLI tune/exchange, structured errors and installed exit-code tests.",
-      "remaining": "Full diagnostics/exit codes, optional GUI isolation and latest exact-head tests."
+      "remaining": "Installed core-only isolation and exit-code tests passed; remaining full API/diagnostic coverage not asserted."
     },
     {
       "id": "F2",
       "title": "Exports",
       "state": "PARTIAL",
       "implementation": "Scientific manifests, real PNG/SVG/CSV/NPZ/MP4, FFprobe, actual frame decode on Ubuntu. R7: CSV exact roundtrip and cancellation/absent encoder tests.",
-      "remaining": "Windows independent frame-decode repair pending; full cancellation/encoder/path adversaries."
+      "remaining": "Windows decode repair and real MP4 tests passed all four lanes; broader encoder/path adversaries remain."
     },
     {
       "id": "F3",
       "title": "Exchange",
       "state": "PARTIAL",
       "implementation": "Standalone model/time-series roundtrips and corrupt/path/version checks. R7: Five local peer fixtures, table and inert figure manifest.",
-      "remaining": "All five peer fixtures; actual sibling interoperability UNVERIFIED."
+      "remaining": "Five local peer fixtures passed; actual sibling runtime interoperability UNVERIFIED."
     },
     {
       "id": "F4",
       "title": "Install",
       "state": "PARTIAL",
       "implementation": "Four OS/Python exact locks; hashed wheelhouse; offline smoke passed all four on 54892d6. R7: Output preservation test.",
-      "remaining": "Repeated/read-only/missing dependency install tests and manual desktop launch."
+      "remaining": "All four isolated core-only and full offline install smokes passed; repeated/read-only installation and manual desktop remain."
     },
     {
       "id": "F5",
       "title": "Release",
       "state": "PARTIAL",
       "implementation": "Full four-lane matrix executed, evidence artifacts preserved; earlier two Ubuntu lanes passed 77 tests each. R7: Reference-host benchmark harness, screenshot artifact collection, bounded CI diagnostics.",
-      "remaining": "Exact final matrix, manual desktop, complete ledger/gates, benchmark qualification and owner license authorization."
+      "remaining": "Exact functional head passed all four lanes; MIT selected by owner delegation. Manual desktop, reference benchmark and stricter ledger obligations remain."
     }
   ],
   "requirements": [
