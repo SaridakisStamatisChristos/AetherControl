@@ -3,9 +3,9 @@ import json
 import threading
 from pathlib import Path
 import numpy as np
-from PySide6.QtCore import Qt,QThread,Signal,QTimer
+from PySide6.QtCore import Qt,QThread,Signal,QTimer,Slot
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QComboBox,QPushButton,QPlainTextEdit,QFileDialog,QLabel,QSlider,QTabWidget,QTableWidget,QTableWidgetItem,QCheckBox,QDockWidget,QToolBar)
+from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QComboBox,QPushButton,QPlainTextEdit,QFileDialog,QInputDialog,QLabel,QSlider,QTabWidget,QTableWidget,QTableWidgetItem,QCheckBox,QDockWidget,QToolBar)
 import pyqtgraph as pg
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -21,15 +21,15 @@ class Worker(QThread):
     completed=Signal(object,int)
     failed=Signal(str,int)
     progress=Signal(float,int)
-    def __init__(self,project,request,output=None,result=None):
+    def __init__(self,project,request,output=None,result=None,formats=None):
         super().__init__();self.project=project;self.request=request;self.stop=threading.Event()
-        self.output=output;self.result=result
+        self.output=output;self.result=result;self.formats=formats
     def run(self):
         try:
             if self.output is None:
                 result=simulate(compile_graph(self.project),progress=lambda x:self.progress.emit(x,self.request),cancel=self.stop.is_set)
             else:
-                result=export_run(self.result,self.output,("npz","csv","json","svg","png"))
+                result=export_run(self.result,self.output,self.formats,cancel=self.stop.is_set)
             self.completed.emit(result,self.request)
         except Exception as e: self.failed.emit(str(e),self.request)
 
@@ -256,25 +256,31 @@ class Studio(QMainWindow):
         try: compile_graph(self.project)
         except Exception as e: self.status.setText(str(e));return
         self.request+=1
-        if self.worker and self.worker.isRunning():
+        if self.worker is not None:
             self.queued=(self.project,self.request);self.worker.stop.set();return
         self.start_worker(self.project,self.request)
 
-    def start_worker(self,project,request,output=None,result=None):
-        self.worker=Worker(project,request,output,result)
+    def start_worker(self,project,request,output=None,result=None,formats=None):
+        self.worker=Worker(project,request,output,result,formats)
         self.worker.completed.connect(self.worker_result);self.worker.failed.connect(self.worker_error)
-        self.worker.progress.connect(lambda p,q:self.status.setText(f"Simulating {p:.0%}") if q==self.request else None)
+        self.worker.progress.connect(self.worker_progress,Qt.ConnectionType.QueuedConnection)
         self.worker.finished.connect(self.worker_finished);self.worker.start();self.status.setText("Working…")
 
     def cancel(self):
         self.queued=None
         if self.worker: self.worker.stop.set();self.status.setText("Cancellation requested")
 
+    @Slot(float,int)
+    def worker_progress(self,p,q):
+        if q==self.request: self.status.setText(f"Simulating {p:.0%}")
+
     def worker_error(self,message,request):
         if request==self.request: self.status.setText(message)
 
     def worker_finished(self):
-        if self.worker: self.worker.deleteLater();self.worker=None
+        worker=self.sender()
+        if worker is not self.worker: return
+        self.worker=None;worker.deleteLater()
         if self.closing: QTimer.singleShot(0,self.close);return
         if self.queued:
             p,q=self.queued;self.queued=None;self.start_worker(p,q)
@@ -325,7 +331,10 @@ class Studio(QMainWindow):
             self.status.setText("A completed current-revision run is required");return
         path,_=QFileDialog.getSaveFileName(self,"New export directory",str(Path.cwd()/"export"))
         if path:
-            self.request+=1;self.start_worker(self.project,self.request,path,self.result)
+            choice,ok=QInputDialog.getItem(self,"Export profile","Formats",["Scientific bundle (CSV, NPZ, SVG, PNG)","Scientific bundle + MP4"],0,False)
+            if not ok: return
+            formats=("npz","csv","json","svg","png")+(("mp4",) if "MP4" in choice else ())
+            self.request+=1;self.start_worker(self.project,self.request,path,self.result,formats)
 
     def closeEvent(self,event):
         if self.worker and self.worker.isRunning():

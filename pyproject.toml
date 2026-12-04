@@ -24,5 +24,6 @@ aethercontrol = ["data/*.json", "schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["media: actual FFmpeg encoding", "studio: Qt offscreen integration"]
 [tool.ruff.lint]
 select = ["F", "E9"]

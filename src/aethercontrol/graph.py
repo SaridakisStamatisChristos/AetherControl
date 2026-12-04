@@ -25,6 +25,7 @@ class RunResult:
     config: RunConfig
     units: object
     project_snapshot: Project
+    source_file_digest: str
 
 def _compile(project,config,allow_incomplete=False,ports_only=False):
     d=project.as_dict();g=d["graph"]
@@ -233,4 +234,4 @@ def simulate(plan,config=None,progress=None,cancel=None):
     data={p:records[p][:count].copy() for p in selected}
     ts=t[:count].copy();ts.setflags(write=False)
     for v in data.values(): v.setflags(write=False)
-    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1][0] if len(set(outs[p][1]))==1 else outs[p][1] for p in selected}),Project.from_dict({**project.as_dict(),'run':vars(config)}))
+    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1][0] if len(set(outs[p][1]))==1 else outs[p][1] for p in selected}),Project.from_dict({**project.as_dict(),'run':vars(config)}),project.source_file_digest)

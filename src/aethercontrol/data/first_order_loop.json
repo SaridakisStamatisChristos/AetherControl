@@ -148,5 +148,12 @@
       ]
     }
   },
-  "extensions": {}
+  "extensions": {
+    "aether.control.metrics": {
+      "response": "p.out",
+      "reference": "r.out",
+      "actuator": "c.out",
+      "reference_before": 0
+    }
+  }
 }

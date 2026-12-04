@@ -35,7 +35,7 @@ def parser():
         if cmd=="analyze": q.add_argument("--kind",choices=["bode","poles","ranks","margins","zeros"],required=True)
         if cmd=="design": q.add_argument("--method",choices=["lqr","place_poles"],required=True);q.add_argument("--config",required=True)
         if cmd=="sweep": q.add_argument("--parameter",required=True);q.add_argument("--values",required=True)
-    q=s.add_parser("export");q.add_argument("run");q.add_argument("--format",required=True);q.add_argument("--out",required=True)
+    q=s.add_parser("export");q.add_argument("run");q.add_argument("--format",required=True);q.add_argument("--out",required=True);q.add_argument("--fps",type=int,choices=[24,30],default=30);q.add_argument("--resolution",choices=["720p","1080p"],default="720p")
     q=s.add_parser("studio");q.add_argument("project",nargs="?")
     return p
 
@@ -57,7 +57,7 @@ def main(argv=None):
             from .studio import launch
             return launch(a.project)
         if a.command=="export":
-            export_saved(a.run,a.out,a.format.split(","));return 0
+            export_saved(a.run,a.out,a.format.split(","),a.fps,(1920,1080) if a.resolution=="1080p" else (1280,720));return 0
         p=load_project(a.project)
         if a.command=="validate": compile_graph(p);print('{"valid":true}');return 0
         if a.command=="simulate":
@@ -96,7 +96,7 @@ def main(argv=None):
     except ControlError as e:
         print(str(e),file=sys.stderr)
         code=e.diagnostic.code
-        return 3 if code in ("UNSUPPORTED_MODEL","DEPENDENCY_UNAVAILABLE") else 4 if code in ("NUMERICAL_FAILURE","INFEASIBLE") else 5 if code=="RESOURCE_LIMIT" else 2
+        return 3 if code in ("UNSUPPORTED_MODEL","DEPENDENCY_UNAVAILABLE") else 4 if code in ("NUMERICAL_FAILURE","INFEASIBLE") else 5 if code=="RESOURCE_LIMIT" else 130 if code=="CANCELLED" else 2
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:
         print(str(e),file=sys.stderr);return 3 if isinstance(e,ImportError) else 5 if isinstance(e,OSError) else 2
     except KeyboardInterrupt: return 130

@@ -69,6 +69,7 @@ def parse_model(m):
 @dataclass(frozen=True)
 class Project:
     _bytes: bytes
+    _source_digest: str | None=None
     @classmethod
     def from_dict(cls,d):
         fields(d,("schema","id","title","models","graph","run"),("layout","extensions"))
@@ -116,12 +117,16 @@ class Project:
         return hashlib.sha256(canonical(d)).hexdigest()
     @property
     def file_digest(self): return hashlib.sha256(self._bytes).hexdigest()
+    @property
+    def source_file_digest(self): return self._source_digest or self.file_digest
 
 def load_project(path):
     p=Path(path)
     with p.open("rb") as f: b=f.read(8*1024*1024+1)
     if len(b)>8*1024*1024: raise ControlError("project too large",code="RESOURCE_LIMIT")
-    try: return Project.from_dict(json.loads(b.decode("utf-8"),object_pairs_hook=unique,parse_constant=reject_constant))
+    try:
+        project=Project.from_dict(json.loads(b.decode("utf-8"),object_pairs_hook=unique,parse_constant=reject_constant))
+        return Project(project._bytes,hashlib.sha256(b).hexdigest())
     except (UnicodeError,json.JSONDecodeError,RecursionError) as e: raise ControlError(str(e),"project") from e
 
 def save_project(project,path):
