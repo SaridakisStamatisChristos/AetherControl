@@ -5,6 +5,7 @@ import shutil
 import platform
 import subprocess
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from importlib.metadata import version
 import numpy as np
@@ -15,6 +16,8 @@ from .export import export_run,export_saved
 from .experiments import names,example
 from .errors import ControlError
 from .metrics import sweep
+from .exchange import export_timeseries,import_exchange
+from .tuning import tune_pid
 
 def serial(x):
     if isinstance(x,np.ndarray): return serial(x.tolist())
@@ -38,6 +41,9 @@ def parser():
         if cmd=="design": q.add_argument("--method",choices=["lqr","place_poles"],required=True);q.add_argument("--config",required=True)
         if cmd=="sweep": q.add_argument("--parameter",required=True);q.add_argument("--values",required=True)
     q=s.add_parser("export");q.add_argument("run");q.add_argument("--format",required=True);q.add_argument("--out",required=True);q.add_argument("--fps",type=int,choices=[24,30],default=30);q.add_argument("--resolution",choices=["720p","1080p"],default="720p")
+    q=s.add_parser("tune");q.add_argument("project");q.add_argument("--pid",required=True);q.add_argument("--plant",required=True);q.add_argument("--config",required=True);q.add_argument("--out",required=True)
+    q=s.add_parser("exchange");q.add_argument("project");q.add_argument("--out",required=True);q.add_argument("--frame",required=True)
+    q=s.add_parser("inspect-exchange");q.add_argument("directory")
     q=s.add_parser("studio");q.add_argument("project",nargs="?")
     return p
 
@@ -68,7 +74,16 @@ def main(argv=None):
             return launch(a.project)
         if a.command=="export":
             export_saved(a.run,a.out,a.format.split(","),a.fps,(1920,1080) if a.resolution=="1080p" else (1280,720));return 0
+        if a.command=="inspect-exchange":
+            print(json.dumps(import_exchange(a.directory)["metadata"]));return 0
         p=load_project(a.project)
+        if a.command=="exchange":
+            export_timeseries(simulate(p),a.out,a.frame);return 0
+        if a.command=="tune":
+            c=json.loads(Path(a.config).read_text(encoding="utf-8"))
+            result=tune_pid(p,a.pid,a.plant,**c)
+            with Path(a.out).open("xb") as f: f.write(canonical(serial(result)))
+            return 0 if result["complete"] and result["winner"] is not None else 4
         if a.command=="validate": compile_graph(p);print('{"valid":true}');return 0
         if a.command=="simulate":
             from .schema import RunConfig
@@ -104,7 +119,8 @@ def main(argv=None):
         with Path(a.out).open("xb") as f: f.write(canonical(serial(result)))
         return 0
     except ControlError as e:
-        print(str(e),file=sys.stderr)
+        if getattr(a,"json",False): print(json.dumps({"valid":False,"diagnostics":[asdict(e.diagnostic)]}))
+        else: print(str(e),file=sys.stderr)
         code=e.diagnostic.code
         return 3 if code in ("UNSUPPORTED_MODEL","DEPENDENCY_UNAVAILABLE") else 4 if code in ("NUMERICAL_FAILURE","INFEASIBLE") else 5 if code=="RESOURCE_LIMIT" else 130 if code=="CANCELLED" else 2
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:

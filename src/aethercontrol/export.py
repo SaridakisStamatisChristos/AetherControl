@@ -111,6 +111,7 @@ def _write(t,arrays,units,out,formats,metadata,project=None,metrics=None,desc=No
             for ext in set(formats)&{"svg","png"}:
                 fig.savefig(temp/f"signals.{ext}")
         if "mp4" in formats:
+            if not metadata.get("complete"): raise ControlError("video requires a complete run",code="NUMERICAL_FAILURE")
             metadata["video"]=_video(t,arrays,units,temp/"signals.mp4",desc,fps,size,cancel)
         metadata["units"]={k:list(v) if not isinstance(v,str) else v for k,v in units.items()}
         metadata["members"]={p.name:digest(p) for p in sorted(temp.iterdir())}

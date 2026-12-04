@@ -43,12 +43,12 @@ def export_model(model_spec,out,frame="declared model state coordinates"):
 def _verify(path):
     p=Path(path);meta=checked_json(p/"exchange.json")
     if meta.get("schema")!="aether.exchange/1": raise ControlError("unknown exchange schema",code="UNSUPPORTED_MODEL")
-    if meta.get("kind") not in ("time_series","lti_model"): raise ControlError("unsupported exchange kind",code="UNSUPPORTED_MODEL")
+    if meta.get("kind") not in ("time_series","lti_model","table","figure_manifest"): raise ControlError("unsupported exchange kind",code="UNSUPPORTED_MODEL")
     if not isinstance(meta.get("coordinate_frame"),str) or not meta["coordinate_frame"].strip(): raise ControlError("coordinate frame missing")
     members=meta.get("members")
     if not isinstance(members,list) or len(members)!=1: raise ControlError("invalid member list")
     member=members[0];name=member.get("path")
-    expected="signals.npz" if meta["kind"]=="time_series" else "model.json"
+    expected={"time_series":"signals.npz","lti_model":"model.json","table":"table.json","figure_manifest":"figure.json"}[meta["kind"]]
     if name!=expected: raise ControlError("unsafe or unexpected member path")
     q=p/name
     if q.is_symlink() or q.resolve().parent!=p.resolve() or q.stat().st_size>180_000_000 or q.stat().st_size!=member.get("bytes") or digest(q)!=member.get("sha256"):
@@ -61,6 +61,12 @@ def import_exchange(path):
         m=checked_json(q);s=parse_model(m)
         if meta["timebase"]!={"domain":s.domain,"sample_s":s.sample_s}: raise ControlError("exchange clock mismatch")
         return {"metadata":meta,"model":m}
+    if meta["kind"]=="table":
+        payload=checked_json(q);_validate_table(payload)
+        return {"metadata":meta,"table":payload}
+    if meta["kind"]=="figure_manifest":
+        payload=checked_json(q);_validate_figure(payload)
+        return {"metadata":meta,"figure":payload}
     tb=meta.get("timebase",{});h=tb.get("sample_s");n=tb.get("samples")
     if type(n) is not int or not 1<=n<=1_000_000 or not isinstance(h,(float,int)) or not np.isfinite(h) or h<=0 or tb.get("unit")!="s": raise ControlError("invalid exchange clock")
     signals=meta.get("signals")
@@ -84,3 +90,35 @@ def import_exchange(path):
         a.setflags(write=False);arrays[s["name"]]=a
     t.setflags(write=False)
     return {"metadata":meta,"time_s":t,"arrays":arrays}
+
+def _validate_table(payload):
+    if not isinstance(payload,dict) or set(payload)!={"columns","rows"}: raise ControlError("invalid table structure")
+    columns=payload["columns"];rows=payload["rows"]
+    if not isinstance(columns,list) or not 1<=len(columns)<=128 or not isinstance(rows,list) or len(rows)>100_000: raise ControlError("table bounds")
+    names=[]
+    for c in columns:
+        if not isinstance(c,dict) or set(c)!={"name","unit"}: raise ControlError("invalid table column")
+        identifier(c["name"]);channel_units(c["unit"],1);names.append(c["name"])
+    if len(set(names))!=len(names): raise ControlError("duplicate table column")
+    from .models import array
+    if rows: array(rows,(len(rows),len(columns)),"table.rows")
+
+def export_table(columns,rows,out,provenance,frame="declared table coordinates"):
+    payload={"columns":columns,"rows":rows};_validate_table(payload)
+    if not isinstance(frame,str) or not frame.strip() or not isinstance(provenance,dict): raise ControlError("table provenance/frame required")
+    return _publish(out,"table",{"coordinate_frame":frame,"timebase":None,"signals":[],"provenance":provenance},lambda temp:(temp/"table.json").write_bytes(canonical(payload)))
+
+def _validate_figure(payload):
+    import re
+    if not isinstance(payload,dict) or set(payload)!={"project_digest","run_id","members"}: raise ControlError("invalid figure manifest")
+    if not isinstance(payload["project_digest"],str) or not re.fullmatch("[0-9a-f]{64}",payload["project_digest"]) or not isinstance(payload["run_id"],str) or not payload["run_id"]: raise ControlError("invalid figure identity")
+    members=payload["members"]
+    if not isinstance(members,dict) or not members or not members.keys()<={"signals.svg","signals.png","signals.mp4","signals.csv","arrays.npz","metrics.json"} or any(not isinstance(v,str) or not re.fullmatch("[0-9a-f]{64}",v) for v in members.values()): raise ControlError("invalid figure members")
+
+def export_figure_manifest(run_directory,out):
+    """Export inert references and hashes, not a claim that peer figures are present."""
+    from .export import load_run
+    _,_,m=load_run(run_directory)
+    payload={"project_digest":m["project_digest"],"run_id":m["run_id"],"members":{k:v for k,v in m["members"].items() if k in {"signals.svg","signals.png","signals.mp4","signals.csv","arrays.npz","metrics.json"}}}
+    _validate_figure(payload)
+    return _publish(out,"figure_manifest",{"coordinate_frame":"declared source-run coordinates","timebase":m["config"],"signals":[],"provenance":{"source_run":m["run_id"]}},lambda temp:(temp/"figure.json").write_bytes(canonical(payload)))
