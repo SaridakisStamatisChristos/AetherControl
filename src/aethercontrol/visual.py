@@ -8,6 +8,11 @@ def descriptor(project):
     if raw is None: return None
     if not isinstance(raw,dict) or raw.get("kind") not in ("pendulum","unicycle","spring","motor","tank") or not isinstance(raw.get("signal"),str):
         raise ControlError("invalid physical scene descriptor")
+    if raw["kind"]=="pendulum":
+        bid=raw["signal"].split(".")[0]
+        block=next((b for b in project.as_dict()["graph"]["blocks"] if b["id"]==bid and b["kind"]=="pendulum"),None)
+        if block is None: raise ControlError("physical scene must reference pendulum block")
+        raw={**raw,"length_m":block["params"].get("parameters",{}).get("l",1.)}
     return raw
 
 def interpolate(time,values,t):
