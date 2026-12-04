@@ -61,5 +61,10 @@
       ]
     }
   },
-  "extensions": {}
+  "extensions": {
+    "aether.control.visual": {
+      "kind": "unicycle",
+      "signal": "p.out"
+    }
+  }
 }

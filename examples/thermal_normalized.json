@@ -148,5 +148,10 @@
       ]
     }
   },
-  "extensions": {}
+  "extensions": {
+    "aether.control.visual": {
+      "kind": "tank",
+      "signal": "p.out"
+    }
+  }
 }

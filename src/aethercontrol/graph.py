@@ -24,8 +24,9 @@ class RunResult:
     diagnostics: tuple
     config: RunConfig
     units: object
+    project_snapshot: Project
 
-def _compile(project,config):
+def _compile(project,config,allow_incomplete=False,ports_only=False):
     d=project.as_dict();g=d["graph"]
     if not isinstance(g["blocks"],list) or not 1<=len(g["blocks"])<=500: raise ControlError("block count")
     models={m["id"]:(parse_model(m),m) for m in d["models"]}
@@ -128,6 +129,7 @@ def _compile(project,config):
             i("u",s.m,"1");i("y",s.p,"1")
             o("out",s.n,"1",["y"]);o("variance",s.n,"1",["y"])
         else: raise ControlError("unsupported block",b,"UNSUPPORTED_MODEL")
+    if ports_only: return ins,outs
     links={}
     if not isinstance(g["edges"],list) or len(g["edges"])>64000: raise ControlError("edge count")
     for e in g["edges"]:
@@ -136,13 +138,19 @@ def _compile(project,config):
         if not isinstance(a,str) or not isinstance(b,str) or a not in outs or b not in ins or b in links: raise ControlError("invalid or duplicate edge",str(e))
         if outs[a]!=ins[b]: raise ControlError("port shape/unit mismatch",b,"UNIT_MISMATCH")
         links[b]=a
-    if set(links)!=set(ins): raise ControlError("missing inputs: "+str(sorted(set(ins)-set(links))))
-    dag={a:sorted(links[i] for i in ds) for a,ds in sorted(deps.items())}
+    if not allow_incomplete and set(links)!=set(ins): raise ControlError("missing inputs: "+str(sorted(set(ins)-set(links))))
+    dag={a:sorted(links[i] for i in ds if i in links) for a,ds in sorted(deps.items())}
     try: order=tuple(TopologicalSorter(dag).static_order())
     except CycleError as e: raise ControlError(str(e.args[1]),"graph","ALGEBRAIC_LOOP") from e
     probes=g["probes"]
     if not isinstance(probes,list) or any(not isinstance(p,str) or p not in outs for p in probes) or len(set(probes))!=len(probes): raise ControlError("invalid probes")
     return blocks,outs,links,states,runtime,order,probes
+
+def describe_ports(project):
+    return _compile(project,RunConfig(**project.as_dict()['run']),ports_only=True)
+
+def validate_draft(project):
+    _compile(project,RunConfig(**project.as_dict()['run']),allow_incomplete=True)
 
 def compile_graph(project):
     if not isinstance(project,Project): raise ControlError("Project required")
@@ -225,4 +233,4 @@ def simulate(plan,config=None,progress=None,cancel=None):
     data={p:records[p][:count].copy() for p in selected}
     ts=t[:count].copy();ts.setflags(write=False)
     for v in data.values(): v.setflags(write=False)
-    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1][0] if len(set(outs[p][1]))==1 else outs[p][1] for p in selected}))
+    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1][0] if len(set(outs[p][1]))==1 else outs[p][1] for p in selected}),Project.from_dict({**project.as_dict(),'run':vars(config)}))

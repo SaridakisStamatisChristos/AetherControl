@@ -161,5 +161,11 @@
       ]
     }
   },
-  "extensions": {}
+  "extensions": {
+    "aether.control.visual": {
+      "kind": "motor",
+      "signal": "p.x",
+      "omega_index": 1
+    }
+  }
 }

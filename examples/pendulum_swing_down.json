@@ -60,5 +60,11 @@
       ]
     }
   },
-  "extensions": {}
+  "extensions": {
+    "aether.control.visual": {
+      "kind": "pendulum",
+      "signal": "p.out",
+      "length_m": 1
+    }
+  }
 }
