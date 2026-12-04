@@ -35,25 +35,31 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
     old=w.project.file_digest;w.open();assert w.project.file_digest==old
     w.result=simulate(p);w.redraw_plots();w.timeline.setRange(0,500);w.timeline.setValue(100)
     # Redraws must preserve cursor, curve and legend ownership.
-    curves=dict(w.trace_items);legend=w.plot.getPlotItem().legend
+    curves=dict(w.trace_items)
     for _ in range(10):
         w.redraw_plots();app.processEvents()
         assert all(w.trace_items[key] is item for key,item in curves.items())
-        assert len(legend.items)==len(curves)
-    assert w.cursor.scene() is w.plot.scene()
-    w.trace_view.setXRange(.25,1.25,padding=0);app.processEvents()
-    np.testing.assert_allclose(w.detail_view.viewRange()[0],[.25,1.25],atol=1e-10)
-    w.detail_view.setXRange(.5,2.,padding=0);app.processEvents()
-    np.testing.assert_allclose(w.trace_view.viewRange()[0],[.5,2.],atol=1e-10)
+        assert len(w.plot.legend_labels)==len(curves)
+    assert w.cursor is w.plot and w.plot.parent() is not None
+    w.plot.set_range(.25,1.25);app.processEvents()
+    np.testing.assert_allclose(w.detail_plot.limits,[.25,1.25],atol=1e-10)
+    w.detail_plot.set_range(.5,2.);app.processEvents()
+    np.testing.assert_allclose(w.plot.limits,[.5,2.],atol=1e-10)
     w.previous=w.result;w.compare.setChecked(True);app.processEvents()
-    assert len(legend.items)==2*len(curves)
+    assert len(w.plot.legend_labels)==2*len(curves)
     w.compare.setChecked(False);app.processEvents()
-    assert len(legend.items)==len(curves)
+    assert len(w.plot.legend_labels)==len(curves)
     w.result=simulate(example("noisy_kalman"));w.redraw_plots();app.processEvents()
-    assert w.detail_fills
+    assert w.detail_plot.bands
     w.result=simulate(p);w.redraw_plots();app.processEvents()
-    assert not w.detail_fills and len(legend.items)==len(curves)
+    assert not w.detail_plot.bands and len(w.plot.legend_labels)==len(curves)
     assert w.detail_cursor.value()==pytest.approx(1)
+    from PySide6.QtTest import QTest
+    from PySide6.QtCore import QPoint,Qt
+    box=w.plot._rect();x=round(box.left()+box.width()/2);y=round(box.center().y())
+    QTest.mouseClick(w.plot,Qt.MouseButton.LeftButton,pos=QPoint(x,y));app.processEvents()
+    assert w.cursor.value()==pytest.approx(1.25,abs=.03)
+    assert w.detail_cursor.value()==w.cursor.value()
     w.editor.insertPlainText(" ");assert "STALE" in w.freshness.text()
     monkeypatch.setattr(QFileDialog,"getSaveFileName",lambda *a:("",""))
     dirty=w.editor.toPlainText();w.save();assert w.editor_dirty and w.editor.toPlainText()==dirty
@@ -75,8 +81,8 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
             pump_until(lambda:w.worker is None,2)
             assert time.monotonic()-start<.25
             assert w.result is not None and not w.result.complete
-            assert len(legend.items)==len(curves)
-            assert all(item.scene() is w.plot.scene() for item in w.trace_items.values())
+            assert len(w.plot.legend_labels)==len(curves)
+            assert all(np.array_equal(item.time,w.result.time_s) for item in w.trace_items.values())
         assert len(ticks)>1
     finally:
         timer.stop()
@@ -91,4 +97,20 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
     if evidence:
         from pathlib import Path
         d=Path(evidence);d.mkdir(parents=True,exist_ok=True);assert w.grab().save(str(d/"studio.png"))
+    w.close();app.processEvents()
+
+@pytest.mark.studio
+def test_native_trace_peak_and_gap():
+    if os.environ.get("AETHER_STUDIO_REQUIRED")!="1": pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from aethercontrol.traceview import TraceView,visible_samples
+    app=QApplication.instance() or QApplication([])
+    t=np.arange(100_000)*.001;y=np.zeros(len(t));y[12345]=37;y[54321]=-12;y[40000:40010]=np.nan
+    parts=visible_samples(t,y,(0,100),200)
+    assert len(parts)==2 and 12345 in parts[0] and 54321 in parts[1]
+    assert sum(map(len,parts))<=410
+    w=TraceView("Peak and gap");w.resize(640,180);w.set_series({"a":(t,y,"A (1)","#55d4e4",False)})
+    w.set_range(0,100);w.show();app.processEvents()
+    assert not w.grab().isNull()
+    assert w.legend_labels==("A (1)",)
     w.close();app.processEvents()

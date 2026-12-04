@@ -6,7 +6,7 @@ import numpy as np
 from PySide6.QtCore import Qt,QThread,Signal,QTimer,Slot
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QComboBox,QPushButton,QPlainTextEdit,QFileDialog,QInputDialog,QLabel,QSlider,QTabWidget,QTableWidget,QTableWidgetItem,QCheckBox,QDockWidget,QToolBar)
-import pyqtgraph as pg
+from .traceview import TraceView,trace_color
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from .experiments import names,example
@@ -84,18 +84,14 @@ class Studio(QMainWindow):
         b=QPushButton("Apply project edits");b.clicked.connect(self.apply);rl.addWidget(b)
         rd=QDockWidget("Inspector & source",self);rd.setWidget(right);self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,rd)
         bottom=QWidget();bl=QVBoxLayout(bottom)
-        self.plot=pg.PlotWidget();self.plot.setLabel("bottom","Time",units="s");self.plot.setLabel("left","Recorded signal");self.plot.addLegend();bl.addWidget(self.plot)
-        self.cursor=pg.InfiniteLine(angle=90,movable=False);self.plot.addItem(self.cursor)
-        self.detail_plot=pg.PlotWidget();self.detail_plot.setLabel("bottom","Time",units="s");self.detail_plot.setLabel("left","Derived channels (legend units)");self.detail_plot.addLegend();bl.addWidget(self.detail_plot)
-        self.detail_cursor=pg.InfiniteLine(angle=90,movable=False);self.detail_plot.addItem(self.detail_cursor)
-        self.trace_items={};self.detail_items={};self.detail_fills={}
-        # Never use ViewBox.linkView across two separate graphics scenes: its
-        # screen-geometry dependent auto-range can recurse during paint.
-        self.range_sync=False;self.plot_clock=None
-        self.trace_view=self.plot.getViewBox();self.detail_view=self.detail_plot.getViewBox()
-        for view in (self.trace_view,self.detail_view): view.enableAutoRange(axis=pg.ViewBox.XAxis,enable=False)
-        self.trace_view.sigXRangeChanged.connect(self.sync_trace_range)
-        self.detail_view.sigXRangeChanged.connect(self.sync_detail_range)
+        self.plot=TraceView("Recorded signals — units in legend");bl.addWidget(self.plot)
+        self.detail_plot=TraceView("Derived channels — units in legend");bl.addWidget(self.detail_plot)
+        self.cursor=self.plot;self.detail_cursor=self.detail_plot
+        self.trace_items=self.plot.traces;self.detail_items=self.detail_plot.traces
+        self.plot_clock=None
+        self.plot.range_changed.connect(lambda limits:self.detail_plot.set_range(*limits,notify=False))
+        self.detail_plot.range_changed.connect(lambda limits:self.plot.set_range(*limits,notify=False))
+        self.plot.time_selected.connect(self.select_time);self.detail_plot.time_selected.connect(self.select_time)
         bd=QDockWidget("Synchronized traces",self);bd.setWidget(bottom);self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea,bd)
         self.timer=QTimer(self);self.timer.timeout.connect(self.advance)
         self.editor.textChanged.connect(self.changed);self.tabs.currentChanged.connect(lambda _:self.scrub(self.timeline.value()))
@@ -326,52 +322,13 @@ class Studio(QMainWindow):
         self.status.setText(f"{len(r.time_s)} samples; "+("complete" if r.complete else str(r.diagnostics)))
         self.scrub(0)
 
-    def _sync_range(self,target,limits):
-        if self.range_sync: return
-        lo,hi=map(float,limits)
-        if not np.isfinite([lo,hi]).all() or hi<=lo: return
-        current=target.viewRange()[0]
-        if np.allclose(current,[lo,hi],rtol=1e-12,atol=1e-12): return
-        self.range_sync=True
-        try: target.setXRange(lo,hi,padding=0)
-        finally: self.range_sync=False
-
-    def sync_trace_range(self,view,limits):
-        self._sync_range(self.detail_view,limits)
-
-    def sync_detail_range(self,view,limits):
-        self._sync_range(self.trace_view,limits)
-
-    def _sync_curves(self,plot,items,series,fills=None,bands=None):
-        """Keep curve/legend ownership stable across repeated and partial runs."""
-        bands=bands or {}
-        if fills is not None:
-            for key,fill in list(fills.items()):
-                if key not in bands or any(k not in series for k in key):
-                    plot.removeItem(fill);del fills[key]
-        legend=plot.getPlotItem().legend
-        for key in list(items):
-            if key not in series:
-                curve=items.pop(key)
-                # PlotItem.removeItem removes its legend sample before detaching
-                # the curve. Do not clear the ViewBox or reparent the cursor.
-                plot.removeItem(curve)
-        for key,(t,y,label,pen) in series.items():
-            if key in items:
-                items[key].setData(t,y,connect="finite")
-            else:
-                curve=plot.plot(t,y,name=label,pen=pen,connect="finite")
-                curve.setDownsampling(auto=True,method="peak")
-                items[key]=curve
-        if fills is not None:
-            for key in bands:
-                if key not in fills:
-                    lo,hi=key
-                    fill=pg.FillBetweenItem(items[lo],items[hi],brush=pg.mkBrush(80,160,210,65))
-                    plot.addItem(fill);fills[key]=fill
-        # A legend only references currently attached named curves.
-        if legend is not None and not items: legend.hide()
-        elif legend is not None: legend.show()
+    def select_time(self,t):
+        if self.result is not None and len(self.result.time_s):
+            times=self.result.time_s
+            k=int(np.searchsorted(times,t))
+            k=min(k,len(times)-1)
+            if k and abs(times[k-1]-t)<abs(times[k]-t): k-=1
+            self.timeline.setValue(k)
 
     def redraw_plots(self,*_):
         if self.result is None: return
@@ -379,30 +336,30 @@ class Studio(QMainWindow):
         for i,(name,values,unit) in enumerate(derived_signals(r)):
             if "±1σ" in name:
                 lo=(name,0);hi=(name,1)
-                details[lo]=(r.time_s,values[:,0],name+" ("+str(unit)+")",pg.intColor(i))
-                details[hi]=(r.time_s,values[:,1],None,pg.intColor(i))
+                details[lo]=(r.time_s,values[:,0],name+" ("+str(unit)+")",trace_color(i),False)
+                details[hi]=(r.time_s,values[:,1],None,trace_color(i),False)
                 bands[(lo,hi)]=True
             else:
                 for j,y in enumerate(values.T):
-                    details[(name,j)]=(r.time_s,y,f"{name}[{j}] ({unit})",pg.intColor(i+j))
+                    details[(name,j)]=(r.time_s,y,f"{name}[{j}] ({unit})",trace_color(i+j),False)
         for i,(name,a) in enumerate(r.arrays.items()):
             for j,y in enumerate(a.T):
                 label=f"{name}[{j}] ({channel_label(r.units,name,j)})"
-                traces[("current",label)]=(r.time_s,y,label,pg.intColor(i*3+j))
+                traces[("current",label)]=(r.time_s,y,label,trace_color(i*3+j),False)
         p=self.previous
         if self.compare.isChecked() and p and p.complete and r.complete and dict(p.units)==dict(r.units) and np.array_equal(p.time_s,r.time_s):
             for i,(name,a) in enumerate(p.arrays.items()):
                 for j,y in enumerate(a.T):
                     label=f"Previous {name}[{j}] ({channel_label(p.units,name,j)})"
-                    traces[("previous",label)]=(p.time_s,y,label,pg.mkPen(pg.intColor(i*3+j),style=Qt.PenStyle.DashLine))
-        self._sync_curves(self.plot,self.trace_items,traces)
-        self._sync_curves(self.detail_plot,self.detail_items,details,self.detail_fills,bands)
+                    traces[("previous",label)]=(p.time_s,y,label,trace_color(i*3+j),True)
+        self.plot.set_series(traces)
+        self.detail_plot.set_series(details,bands)
         clock=(r.config.sample_s,r.config.duration_s)
         if clock!=self.plot_clock:
             self.plot_clock=clock
             end=max(clock)
-            self.trace_view.setXRange(0,end,padding=0)
-            self._sync_range(self.detail_view,(0,end))
+            self.plot.set_range(0,end)
+            self.detail_plot.set_range(0,end,notify=False)
 
     def scrub(self,k):
         if self.result is None or k>=len(self.result.time_s): return
