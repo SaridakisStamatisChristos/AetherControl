@@ -88,12 +88,16 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             if lo>=hi: raise ControlError("bounds",b)
             i("in",1,unit);o("out",1,unit,["in"])
         elif kind=="plant":
-            fields(p,("model_id","x0"),(),b)
+            fields(p,("model_id","x0"),("process_covariance",),b)
             if p["model_id"] not in models: raise ControlError("unknown plant model",b)
             s,m=models[p["model_id"]]
             if s.domain=="discrete" and not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("clock mismatch",b,"DOMAIN_MISMATCH")
             sd=discretize(s,config.sample_s) if s.domain=="continuous" else s
             states[b]=array(p["x0"],(s.n,));runtime[b]=(s,sd)
+            if "process_covariance" in p:
+                from .analysis import covariance
+                if s.domain!="discrete" or not s.n: raise ControlError("process covariance is per discrete tick",b)
+                covariance(p["process_covariance"],s.n)
             def units_for(name,width):
                 return [x["unit"] for x in m[name]] if name in m else ["1"]*width
             i("in",s.m,units_for("inputs",s.m));o("out",s.p,units_for("outputs",s.p),["in"] if np.any(s.D) else [])
@@ -109,9 +113,9 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             states[b]=x;runtime[b]=(f,args)
             i("in",m,"N*m" if kind=="pendulum" else ["m/s","rad/s"]);o("out",n,["rad","rad/s"] if kind=="pendulum" else ["m","m","rad"])
         elif kind=="pid":
-            fields(p,("kp","ki"),("kd","tau_f","beta","umin","umax","kaw","antiwindup","unit","output_unit","initial_I"),b)
-            runtime[b]=PID(**{k:v for k,v in p.items() if k not in ("unit","output_unit","initial_I")})
-            states[b]=(float(array(p.get("initial_I",0.),())),0.,None)
+            fields(p,("kp","ki"),("kd","tau_f","beta","umin","umax","kaw","antiwindup","unit","output_unit","initial_I","initial_d","initial_y"),b)
+            runtime[b]=PID(**{k:v for k,v in p.items() if k not in ("unit","output_unit","initial_I","initial_d","initial_y")})
+            states[b]=(float(array(p.get("initial_I",0.),())),float(array(p.get("initial_d",0.),())),None if "initial_y" not in p else float(array(p["initial_y"],())))
             i("r",1,unit);i("y",1,unit)
             for name in ("out","raw","I","d","saturation"): o(name,1,"1" if name=="saturation" else derivative_unit(unit) if name=="d" else p.get("output_unit",unit),["r","y"])
         elif kind=="observer":
@@ -123,7 +127,9 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             def units_for(key,width): return [v["unit"] for v in m[key]] if key in m else ["1"]*width
             i("u",s.m,units_for("inputs",s.m));i("y",s.p,units_for("outputs",s.p));o("out",s.n,units_for("states",s.n))
         elif kind=="kalman":
-            fields(p,("model_id","x0","P","Q","R"),(),b)
+            fields(p,("model_id","x0","P","Q","R"),("missing_ticks",),b)
+            missing=p.get("missing_ticks",[])
+            if not isinstance(missing,list) or any(type(k) is not int or k<0 for k in missing) or len(set(missing))!=len(missing): raise ControlError("invalid missing measurement ticks",b)
             if p["model_id"] not in models: raise ControlError("unknown estimator model",b)
             s,m=models[p["model_id"]]
             if any(v["unit"]!="1" for key in ("states","inputs","outputs") for v in m.get(key,[])):
@@ -134,6 +140,7 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             runtime[b]=(s,covariance(p["Q"],s.n),covariance(p["R"],s.p,True))
             i("u",s.m,"1");i("y",s.p,"1")
             o("out",s.n,"1",["y"]);o("variance",s.n,"1",["y"])
+            o("innovation",s.p,"1",["y"]);o("nis",1,"1",["y"]);o("measurement_valid",1,"1",["y"])
         else: raise ControlError("unsupported block",b,"UNSUPPORTED_MODEL")
     if ports_only: return ins,outs
     links={}
@@ -180,8 +187,8 @@ def simulate(plan,config=None,progress=None,cancel=None):
     records={p:np.empty((len(t),outs[p][0])) for p in selected}
     rng={}
     for b,(kind,p) in blocks.items():
-        if kind=="seeded_noise":
-            key=int.from_bytes(hashlib.sha256(b.encode()).digest()[:8],"little")
+        if kind=="seeded_noise" or (kind=="plant" and "process_covariance" in p):
+            key=int.from_bytes(hashlib.sha256((b if kind=="seeded_noise" else "process:"+b).encode()).digest()[:8],"little")
             rng[b]=np.random.default_rng(np.random.SeedSequence([config.seed,key]))
     count=0;diagnostics=[];complete=True
     for k,now in enumerate(t):
@@ -205,9 +212,11 @@ def simulate(plan,config=None,progress=None,cancel=None):
                     if b not in kalman_cache:
                         x,P,prev=states[b]
                         if k: x,P=kalman_predict(s,x,P,prev,Q)
-                        x,P,_,_=kalman_correct(s,x,P,get(b,"y"),np.zeros(s.m),R)
-                        kalman_cache[b]=(x,P)
-                    x,P=kalman_cache[b];v=x if name=="out" else np.diag(P)
+                        valid=k not in p.get("missing_ticks",[])
+                        x,P,innovation,nis=kalman_correct(s,x,P,get(b,"y") if valid else None,np.zeros(s.m),R)
+                        kalman_cache[b]=(x,P,innovation if valid else np.zeros(s.p),nis if valid else 0.,valid)
+                    x,P,innovation,nis,valid=kalman_cache[b]
+                    v={"out":x,"variance":np.diag(P),"innovation":innovation,"nis":[nis],"measurement_valid":[float(valid)]}[name]
                 elif kind=="plant":
                     s,_=runtime[b];v=states[b] if name=="x" else s.C@states[b]+(s.D@get(b,"in") if np.any(s.D) else 0)
                 elif kind=="pid":
@@ -224,9 +233,10 @@ def simulate(plan,config=None,progress=None,cancel=None):
                     _,s=runtime[b]
                     with np.errstate(over="ignore",invalid="ignore"):
                         nxt=s.A@states[b]+s.B@get(b,"in")
+                    if "process_covariance" in p: nxt=nxt+rng[b].multivariate_normal(np.zeros(s.n),p["process_covariance"],check_valid="raise")
                     nexts[b]=array(nxt,path=b+".state")
                 elif kind=="kalman":
-                    x,P=kalman_cache[b];nexts[b]=(x,P,get(b,"u"))
+                    x,P,*_=kalman_cache[b];nexts[b]=(x,P,get(b,"u"))
                 elif kind=="observer":
                     s,L=runtime[b];nexts[b]=observer_step(s,states[b],get(b,"u"),get(b,"y"),L)
                 elif kind in ("pendulum","unicycle"):

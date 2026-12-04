@@ -44,12 +44,18 @@ def tune_pid(project,pid_id,plant_id,kp_values,ki_values,kd_values=(0,),weights=
         if cancel and cancel(): break
         q=project.as_dict();b=next(b for b in q["graph"]["blocks"] if b["id"]==pid_id)
         b["params"].update(kp=float(kp),ki=float(ki),kd=float(kd))
-        p=PID(**{k:v for k,v in b["params"].items() if k not in ("unit","output_unit","initial_I")})
-        poles=local_pid_poles(s,p,h);rho=float(np.max(abs(poles)))
-        row={"kp":float(kp),"ki":float(ki),"kd":float(kd),"local_unsaturated_radius":rho,"score":None}
+        row={"kp":float(kp),"ki":float(ki),"kd":float(kd),"score":None}
+        try:
+            p=PID(**{k:v for k,v in b["params"].items() if k not in ("unit","output_unit","initial_I","initial_d","initial_y")})
+            poles=local_pid_poles(s,p,h);rho=float(np.max(abs(poles)))
+        except (ControlError,ValueError,np.linalg.LinAlgError) as e:
+            row.update(status="invalid_trial",diagnostic=str(e));trials.append(row)
+            if progress: progress((i+1)/count)
+            continue
+        row["local_unsaturated_radius"]=rho
         if rho>=1-1e-9: row["status"]="local_unsaturated_unstable_or_boundary"
         else:
-            result=simulate(Project.from_dict(q))
+            result=simulate(Project.from_dict(q),cancel=cancel)
             if not result.complete: row["status"]="incomplete"
             elif any(np.max(abs(a))>max_abs for a in result.arrays.values()): row["status"]="observed_bound_exceeded"
             else:
