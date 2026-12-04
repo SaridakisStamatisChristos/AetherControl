@@ -1,5 +1,5 @@
 from importlib.resources import files
-from .schema import Project,load_project
+from .schema import load_project
 
 def names():
     return sorted(p.name[:-5] for p in files("aethercontrol").joinpath("data").iterdir() if p.name.endswith(".json"))
