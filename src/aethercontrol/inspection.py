@@ -20,6 +20,7 @@ def uncertainty(estimate,variance):
 
 def derived_signals(result):
     from .export import channel_label
+    from .schema import parse_model
     d=result.project_snapshot.as_dict();a=result.arrays;rows=[]
     metric=d.get("extensions",{}).get("aether.control.metrics",{})
     if isinstance(metric,dict) and metric.get("reference") in a and metric.get("response") in a:
@@ -30,8 +31,24 @@ def derived_signals(result):
         bid=block["id"];est=bid+".out";var=bid+".variance"
         if block["kind"] in ("observer","kalman") and est in a:
             source=next((e["from"] for e in d["graph"]["edges"] if e["to"]==bid+".y"),None)
-            if source in a and a[source].shape==a[est].shape and result.units[source]==result.units[est]:
-                rows.append((bid+" measurement minus estimate",a[source]-a[est],result.units[est]))
+            model=next(m for m in d["models"] if m["id"]==block["params"]["model_id"])
+            s=parse_model(model)
+            u=next((e["from"] for e in d["graph"]["edges"] if e["to"]==bid+".u"),None)
+            if source in a and a[source].shape[1]==s.p and (not np.any(s.D) or u in a):
+                predicted=a[est]@s.C.T
+                if np.any(s.D): predicted=predicted+a[u]@s.D.T
+                residual=a[source]-predicted
+                valid=bid+".measurement_valid"
+                if valid in a: residual=np.where(a[valid]>0,residual,np.nan)
+                rows.append((bid+" measurement residual",residual,result.units[source]))
+            # Truth is available only in the simulated experiment with an explicit
+            # mapping; never infer state equality from matching vector width.
+            truth=block["params"].get("model_id")
+            plant=next((v for v in d["graph"]["blocks"] if v["kind"]=="plant" and v["params"]["model_id"]==truth and v["id"]+".out"==source),None)
+            if plant and plant["id"]+".x" in a:
+                key=plant["id"]+".x"
+                if a[key].shape==a[est].shape and result.units[key]==result.units[est]:
+                    rows.append((bid+" simulated state error",a[key]-a[est],result.units[est]))
         if block["kind"]=="kalman" and est in a and var in a:
             low,high=uncertainty(a[est],a[var])
             for i in range(low.shape[1]):

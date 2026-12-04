@@ -43,6 +43,8 @@ jobs:
           ffprobe -version
       - name: Build wheel and exact dependency wheelhouse
         run: python scripts/prepare_wheelhouse.py --out .wheelhouse
+      - name: Isolated installed wheel without Qt
+        run: python scripts/verify_core_only.py --wheelhouse .wheelhouse
       - name: Offline install and launcher (Ubuntu)
         if: runner.os == 'Linux'
         shell: bash

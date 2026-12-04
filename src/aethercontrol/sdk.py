@@ -10,3 +10,7 @@ __all__ += ["export_timeseries","export_model","import_exchange","tune_pid"]
 
 from .analysis import analyze as analyze, AnalysisResult as AnalysisResult
 __all__ += ["analyze","AnalysisResult"]
+
+from .analysis import series as series, parallel as parallel, pbh as pbh, sampled_closed_loop as sampled_closed_loop
+from .exchange import export_table as export_table, export_figure_manifest as export_figure_manifest
+__all__ += ["series","parallel","pbh","sampled_closed_loop","export_table","export_figure_manifest"]

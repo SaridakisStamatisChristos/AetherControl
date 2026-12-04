@@ -42,7 +42,7 @@ def forced_response(model,t,u,x0=None):
     else: h=s.sample_s or 1.
     d=discretize(s,h) if s.domain=="continuous" else s
     if s.domain=="discrete" and not np.isclose(h,s.sample_s,rtol=1e-12,atol=0): raise ControlError("clock mismatch")
-    if len(t)*(s.n+s.p)>20_000_000: raise ControlError("array limit",code="RESOURCE_LIMIT")
+    if len(t)*(1+s.n+s.p+s.m)>20_000_000: raise ControlError("array limit",code="RESOURCE_LIMIT")
     x=np.zeros(s.n) if x0 is None else array(x0,(s.n,))
     xs=np.empty((len(t),s.n));ys=np.empty((len(t),s.p))
     for k in range(len(t)):
@@ -70,7 +70,7 @@ def impulse_response(model,t,channel=0):
 
 def frequency_response(model,omega):
     s=ss(model);w=array(omega)
-    if w.ndim!=1 or np.any(w<0) or (s.domain=="discrete" and np.any(w>np.pi/s.sample_s)):
+    if w.ndim!=1 or not len(w) or np.any(w<0) or (s.domain=="discrete" and np.any(w>np.pi/s.sample_s)):
         raise ControlError("frequency outside domain")
     if len(w)*s.p*s.m>2_000_000: raise ControlError("frequency allocation limit",code="RESOURCE_LIMIT")
     g=np.empty((len(w),s.p,s.m),complex);valid=np.ones(len(w),bool)
@@ -85,7 +85,9 @@ def frequency_response(model,omega):
         db=20*np.log10(abs(g))
     singular=np.full((len(w),min(s.p,s.m)),np.nan)
     singular[valid]=np.linalg.svd(g[valid],compute_uv=False)
-    return {"omega":w,"complex":g,"db":db,"phase_deg":np.angle(g,deg=True),"valid":valid,"magnitude_nonzero":abs(g)>0,"singular_values":singular}
+    nonzero=valid[:,None,None] & (abs(g)>0)
+    phase=np.where(nonzero,np.angle(g,deg=True),np.nan)
+    return {"omega":w,"complex":g,"db":db,"phase_deg":phase,"valid":valid,"magnitude_nonzero":nonzero,"singular_values":singular}
 
 def stability(model):
     s=ss(model);p=np.linalg.eigvals(s.A);eps=1e-9*max(1.,np.linalg.norm(s.A,2) if s.n else 0.)
@@ -109,6 +111,7 @@ def ranks(model):
     return result
 
 def covariance(x,n,strict=False):
+    if n<1: raise ControlError("covariance requires at least one channel")
     x=array(x,(n,n))
     tol=1e-12*max(1.,np.linalg.norm(x,2))
     if not np.allclose(x,x.T,rtol=0,atol=tol): raise ControlError("covariance must be symmetric")

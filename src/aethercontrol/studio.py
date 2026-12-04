@@ -156,9 +156,9 @@ class Studio(QMainWindow):
             except Exception as e: self.status.setText(str(e))
 
     def save(self):
-        if self.editor_dirty and not self.apply(): return
         path,_=QFileDialog.getSaveFileName(self,"Save project","","JSON (*.json)")
         if path:
+            if self.editor_dirty and not self.apply(): return
             try: save_project(self.project,path);self.saved_digest=self.project.file_digest;self.refresh(False);self.status.setText("Saved "+path)
             except Exception as e: self.status.setText(str(e))
 
@@ -335,9 +335,9 @@ class Studio(QMainWindow):
                 plot.removeItem(curve)
         for key,(t,y,label,pen) in series.items():
             if key in items:
-                items[key].setData(t,y)
+                items[key].setData(t,y,connect="finite")
             else:
-                curve=plot.plot(t,y,name=label,pen=pen)
+                curve=plot.plot(t,y,name=label,pen=pen,connect="finite")
                 curve.setDownsampling(auto=True,method="peak")
                 items[key]=curve
         if fills is not None:

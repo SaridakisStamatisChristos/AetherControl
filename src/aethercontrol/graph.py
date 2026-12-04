@@ -122,19 +122,19 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             fields(p,("model_id","x0","L"),(),b)
             if p["model_id"] not in models: raise ControlError("unknown observer model",b)
             s,m=models[p["model_id"]]
-            if s.domain!="discrete" or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("observer clock",b)
+            if not s.n or s.domain!="discrete" or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("observer requires a dynamic same-clock discrete model",b)
             L=array(p["L"],(s.n,s.p));states[b]=array(p["x0"],(s.n,));runtime[b]=(s,L)
             def units_for(key,width): return [v["unit"] for v in m[key]] if key in m else ["1"]*width
             i("u",s.m,units_for("inputs",s.m));i("y",s.p,units_for("outputs",s.p));o("out",s.n,units_for("states",s.n))
         elif kind=="kalman":
             fields(p,("model_id","x0","P","Q","R"),("missing_ticks",),b)
             missing=p.get("missing_ticks",[])
-            if not isinstance(missing,list) or any(type(k) is not int or k<0 for k in missing) or len(set(missing))!=len(missing): raise ControlError("invalid missing measurement ticks",b)
+            if not isinstance(missing,list) or any(type(k) is not int or k<0 or k>=1_000_000 for k in missing) or len(set(missing))!=len(missing): raise ControlError("invalid missing measurement ticks",b)
             if p["model_id"] not in models: raise ControlError("unknown estimator model",b)
             s,m=models[p["model_id"]]
             if any(v["unit"]!="1" for key in ("states","inputs","outputs") for v in m.get(key,[])):
                 raise ControlError("Kalman graph currently requires normalized dimensionless channels",b,"UNIT_MISMATCH")
-            if s.domain!="discrete" or np.any(s.D) or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("Kalman requires same-clock discrete D=0",b)
+            if not s.n or s.domain!="discrete" or np.any(s.D) or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("Kalman requires same-clock discrete D=0",b)
             from .analysis import covariance
             states[b]=(array(p["x0"],(s.n,)),covariance(p["P"],s.n),np.zeros(s.m))
             runtime[b]=(s,covariance(p["Q"],s.n),covariance(p["R"],s.p,True))
