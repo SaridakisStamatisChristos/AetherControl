@@ -4,7 +4,7 @@ import subprocess
 import sys
 import numpy as np
 import pytest
-from aethercontrol import Project,simulate
+from aethercontrol import simulate
 from aethercontrol.experiments import example
 from aethercontrol.export import export_run,load_run
 from aethercontrol.exchange import export_timeseries,export_model,export_table,export_figure_manifest,import_exchange

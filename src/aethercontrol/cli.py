@@ -21,7 +21,7 @@ from .tuning import tune_pid
 
 def serial(x):
     if isinstance(x,np.ndarray): return serial(x.tolist())
-    if isinstance(x,complex): return [x.real,x.imag]
+    if isinstance(x,complex): return [serial(x.real),serial(x.imag)]
     if isinstance(x,float) and not np.isfinite(x): return None
     if isinstance(x,np.generic): return serial(x.item())
     if isinstance(x,dict): return {k:serial(v) for k,v in x.items()}
