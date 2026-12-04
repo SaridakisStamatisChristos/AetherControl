@@ -22,7 +22,7 @@ def test_media(tmp_path):
     im=np.asarray(Image.open(out/"signals.png"))
     assert im.shape[:2]==(720,1280) and np.std(im)>1
     # Compare independently decoded first and last frames.
-    cmd=[shutil.which("ffmpeg"),"-v","error","-i",str(out/"signals.mp4"),"-vf","select=eq(n\\,0)+eq(n\\,59)","-vsync","0","-f","rawvideo","-pix_fmt","rgb24","-"]
+    cmd=[shutil.which("ffmpeg"),"-v","error","-i",str(out/"signals.mp4"),"-vf","select=eq(n\\,0)+eq(n\\,59)","-fps_mode","passthrough","-f","rawvideo","-pix_fmt","rgb24","-"]
     raw=subprocess.check_output(cmd)
     size=1280*720*3
     assert len(raw)==2*size and raw[:size]!=raw[size:]

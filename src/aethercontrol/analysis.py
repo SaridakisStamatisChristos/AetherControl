@@ -240,3 +240,47 @@ def equilibrium(model,reference):
     residual=float(np.linalg.norm(M@v-rhs))
     if residual>1e-9*max(1.,np.linalg.norm(rhs)): raise ControlError("unattainable reference",code="INFEASIBLE")
     return {"state":v[:s.n],"input":v[s.n:],"residual":residual}
+
+
+@dataclass(frozen=True)
+class AnalysisResult:
+    kind: str
+    data: object
+    assumptions: tuple
+
+def analyze(model,request):
+    """Headless public analysis dispatcher. Time in seconds; frequency in rad/s."""
+    from types import MappingProxyType
+    if not isinstance(request,dict) or not isinstance(request.get("kind"),str):
+        raise ControlError("analysis request requires kind")
+    kind=request["kind"];s=ss(model)
+    if kind in ("step","impulse","initial","forced"):
+        if "time_s" not in request: raise ControlError("time_s required")
+        t=array(request["time_s"])
+        channel=request.get("channel",0)
+        if type(channel) is not int or not 0<=channel<s.m: raise ControlError("invalid input channel")
+        if kind=="step": data={"time_s":t,"output":step_response(s,t,channel)}
+        elif kind=="impulse":
+            y,d=impulse_response(s,t,channel);data={"time_s":t,"output":y,"dirac_weight":d}
+        else:
+            if kind=="forced" and "input" not in request: raise ControlError("input required")
+            if kind=="initial" and "x0" not in request: raise ControlError("x0 required")
+            if t.ndim!=1: raise ControlError("time vector required")
+            u=request["input"] if kind=="forced" else np.zeros((len(t),s.m))
+            x,y=forced_response(s,t,u,request.get("x0"));data={"time_s":t,"state":x,"output":y}
+        assumptions=("sample-before-update","held input","seconds",s.domain)
+    elif kind in ("frequency","bode","margins"):
+        if "omega" not in request: raise ControlError("omega required")
+        data=margins(s,request["omega"]) if kind=="margins" else frequency_response(s,request["omega"])
+        assumptions=("rad/s",s.domain,"finite sampled grid")
+    elif kind=="poles": data=stability(s);assumptions=("internal state eigenvalues",s.domain)
+    elif kind=="ranks": data=ranks(s);assumptions=("numerical SVD rank",s.domain)
+    elif kind=="zeros": data={"zeros":zeros(s)};assumptions=("SISO",s.domain)
+    else: raise ControlError("unsupported analysis kind",code="UNSUPPORTED_MODEL")
+    def freeze(v):
+        if isinstance(v,np.ndarray):
+            v=v.copy();v.setflags(write=False);return v
+        if isinstance(v,dict): return MappingProxyType({k:freeze(x) for k,x in v.items()})
+        if isinstance(v,(list,tuple)): return tuple(freeze(x) for x in v)
+        return v
+    return AnalysisResult(kind,freeze(data),assumptions)

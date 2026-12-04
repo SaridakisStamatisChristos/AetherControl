@@ -168,8 +168,14 @@ def checked_npz(path,expected):
 def load_run(path):
     p=Path(path);meta=checked_json(p/"manifest.json")
     if meta.get("schema")!="aether.control.run/1": raise ControlError("unsupported run schema")
+    members=meta.get("members")
+    permitted={"arrays.npz","project.json","metrics.json","diagnostics.json","signals.csv","signals.svg","signals.png","signals.mp4"}
+    if not isinstance(members,dict) or not {"arrays.npz","metrics.json","diagnostics.json"}<=members.keys() or not members.keys()<=permitted:
+        raise ControlError("unsafe or incomplete run member list")
+    for name,expected in members.items():
+        member=p/name
+        if member.is_symlink() or not member.is_file() or digest(member)!=expected: raise ControlError("run integrity failure",name)
     q=p/"arrays.npz"
-    if q.is_symlink() or digest(q)!=meta["members"]["arrays.npz"]: raise ControlError("run integrity failure")
     keys=meta["array_keys"]
     if not isinstance(keys,dict) or set(keys)!=set(meta["units"]) or any(_key(k)!=v for k,v in keys.items()) or len(set(keys.values()))!=len(keys): raise ControlError("invalid signal mapping")
     data=checked_npz(q,["time_s",*keys.values()])

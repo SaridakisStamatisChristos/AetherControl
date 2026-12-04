@@ -115,14 +115,17 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
         elif kind=="observer":
             fields(p,("model_id","x0","L"),(),b)
             if p["model_id"] not in models: raise ControlError("unknown observer model",b)
-            s,_=models[p["model_id"]]
+            s,m=models[p["model_id"]]
             if s.domain!="discrete" or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("observer clock",b)
             L=array(p["L"],(s.n,s.p));states[b]=array(p["x0"],(s.n,));runtime[b]=(s,L)
-            i("u",s.m,"1");i("y",s.p,"1");o("out",s.n,"1")
+            def units_for(key,width): return [v["unit"] for v in m[key]] if key in m else ["1"]*width
+            i("u",s.m,units_for("inputs",s.m));i("y",s.p,units_for("outputs",s.p));o("out",s.n,units_for("states",s.n))
         elif kind=="kalman":
             fields(p,("model_id","x0","P","Q","R"),(),b)
             if p["model_id"] not in models: raise ControlError("unknown estimator model",b)
-            s,_=models[p["model_id"]]
+            s,m=models[p["model_id"]]
+            if any(v["unit"]!="1" for key in ("states","inputs","outputs") for v in m.get(key,[])):
+                raise ControlError("Kalman graph currently requires normalized dimensionless channels",b,"UNIT_MISMATCH")
             if s.domain!="discrete" or np.any(s.D) or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("Kalman requires same-clock discrete D=0",b)
             from .analysis import covariance
             states[b]=(array(p["x0"],(s.n,)),covariance(p["P"],s.n),np.zeros(s.m))
@@ -187,7 +190,9 @@ def simulate(plan,config=None,progress=None,cancel=None):
             for port in order:
                 b,name=port.split(".");kind,p=blocks[b]
                 if kind=="constant": v=np.atleast_1d(p["value"])
-                elif kind=="step": v=[p["after"] if now>=p["time_s"] else p["before"]]
+                elif kind=="step":
+                    # Threshold comparison in ticks with the declared clock tolerance.
+                    v=[p["after"] if k+1e-9>=p["time_s"]/h else p["before"]]
                 elif kind=="ramp": v=[p.get("offset",0)+p["slope"]*now]
                 elif kind=="sine": v=[p.get("offset",0)+p["amplitude"]*np.sin(p["omega"]*now+p.get("phase",0))]
                 elif kind=="seeded_noise": v=[rng[b].normal(p.get("offset",0),p["std"])]
@@ -206,7 +211,7 @@ def simulate(plan,config=None,progress=None,cancel=None):
                 elif kind=="plant":
                     s,_=runtime[b];v=states[b] if name=="x" else s.C@states[b]+(s.D@get(b,"in") if np.any(s.D) else 0)
                 elif kind=="pid":
-                    if b not in pid_cache: pid_cache[b]=runtime[b].tick(get(b,"r")[0],get(b,"y")[0],h,states[b])
+                    if b not in pid_cache: pid_cache[b]=runtime[b].tick(get(b,"r")[0],get(b,"y")[0],h,states[b],advance=k+1<len(t))
                     u,ns,dbg=pid_cache[b];v=[u if name=="out" else dbg[name]];nexts[b]=ns
                 values[port]=array(v,(outs[port][0],),port)
             for p in selected: records[p][k]=values[p]

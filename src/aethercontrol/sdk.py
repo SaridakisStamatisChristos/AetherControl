@@ -7,3 +7,6 @@ __all__=["Project","RunConfig","load_project","save_project","compile_graph","si
 from .exchange import export_timeseries as export_timeseries,export_model as export_model,import_exchange as import_exchange
 from .tuning import tune_pid as tune_pid
 __all__ += ["export_timeseries","export_model","import_exchange","tune_pid"]
+
+from .analysis import analyze as analyze, AnalysisResult as AnalysisResult
+__all__ += ["analyze","AnalysisResult"]

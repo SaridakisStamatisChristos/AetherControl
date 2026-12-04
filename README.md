@@ -47,7 +47,7 @@ LQR configuration example: `{"Q":[[1]],"R":[[1]]}`. The example plant is scalar.
 
 ## Offline setup
 
-On a connected machine with the same OS, architecture and Python minor version, run `python scripts/prepare_wheelhouse.py --out wheelhouse`. Copy the complete wheelhouse and checkout to the offline machine. Run `bash install.sh --offline wheelhouse` or `powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Wheelhouse wheelhouse` (see script help for exact options). The installer verifies the recorded wheel hashes before installation. FFmpeg and platform Qt libraries must already be available for video and desktop operation.
+On a connected machine with the same OS, architecture and Python minor version, run `python scripts/prepare_wheelhouse.py --out wheelhouse`. Copy the complete wheelhouse and checkout to the offline machine. Run `bash install.sh --offline wheelhouse` or `powershell -ExecutionPolicy Bypass -File .\\install.ps1 -OfflineWheelhouse wheelhouse`. The installer verifies the recorded wheel hashes before installation. FFmpeg and platform Qt libraries must already be available for video and desktop operation.
 
 ## Qualification
 See [evidence ledger](docs/evidence/ledger.json) and [checkpoint](docs/evidence/checkpoint.md). Full A–F acceptance remains open. G–L are not implemented. Exact resolved transitive locks for all four Python/OS combinations are committed. The qualification workflow builds a hashed wheelhouse and preserves license inventories, test reports and installation evidence. A failed gate is not waived by a successful build. No repository license has been assigned pending owner authorization.

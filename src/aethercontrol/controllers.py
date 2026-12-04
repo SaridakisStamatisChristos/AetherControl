@@ -22,7 +22,7 @@ class PID:
         positive(self.tau_f,"tau_f");positive(self.kaw,"kaw",True)
         if self.umin>=self.umax or self.antiwindup not in ("off","clamping","back-calculation"): raise ControlError("invalid PID options")
 
-    def tick(self,r,y,h,state):
+    def tick(self,r,y,h,state,advance=True):
         h=positive(h,"sample_s");r,y=array([r,y])
         I,d,prev=state
         if prev is None: prev=y
@@ -33,8 +33,9 @@ class PID:
         delta=self.ki*(r-y)
         if self.antiwindup=="back-calculation": delta+=self.kaw*(u-raw)
         if self.antiwindup=="clamping" and ((raw>=self.umax and delta>0) or (raw<=self.umin and delta<0)): delta=0.
-        new=(I+h*delta,d,y)
-        array([u,raw,*new])
+        new=(I+h*delta,d,y) if advance else state
+        array([u,raw,I,d])
+        if advance: array(new)
         return float(u),new,{"raw":float(raw),"I":float(I),"d":float(d),"saturation":float(u!=raw)}
 
 def observer_step(model,xhat,u,y,L):

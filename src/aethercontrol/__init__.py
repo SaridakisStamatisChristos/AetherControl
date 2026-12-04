@@ -7,3 +7,6 @@ __all__=["Project","RunConfig","load_project","save_project","CompiledPlan","Run
 
 from .export import export_run as export_run
 __all__.append("export_run")
+
+from .analysis import analyze as analyze, AnalysisResult as AnalysisResult
+__all__ += ["analyze","AnalysisResult"]
