@@ -12,6 +12,7 @@ jobs:
         os: [ubuntu-24.04, windows-latest]
         python: ['3.11', '3.12']
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     env:
       OPENBLAS_NUM_THREADS: 1
       OMP_NUM_THREADS: 1
@@ -52,7 +53,7 @@ jobs:
           bash aether.sh simulate examples/first_order_loop.json --out runs/first
           .venv/bin/python scripts/smoke_installed.py
           .venv/bin/python -m ruff check src tests
-          .venv/bin/python -m pytest -q -s --junitxml=qualification.xml
+          .venv/bin/python -m pytest -o faulthandler_timeout=30 -q -s --junitxml=qualification.xml
           .venv/bin/python scripts/license_inventory.py --out license-inventory
       - name: Offline install and launcher (Windows)
         if: runner.os == 'Windows'
@@ -70,7 +71,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -m ruff check src tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./.venv/Scripts/python.exe -m pytest -q -s --junitxml=qualification.xml
+          ./.venv/Scripts/python.exe -m pytest -o faulthandler_timeout=30 -q -s --junitxml=qualification.xml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/license_inventory.py --out license-inventory
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

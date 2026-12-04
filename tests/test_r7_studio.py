@@ -40,15 +40,20 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch):
         deadline=time.monotonic()+limit
         while not done() and time.monotonic()<deadline: app.processEvents();time.sleep(.001)
         assert done()
-    for _ in range(20):
-        before=len(ticks);w.run();pump_until(lambda:len(ticks)>before,1)
-        start=time.monotonic();w.cancel()
-        pump_until(lambda:w.worker is None,2)
-        assert time.monotonic()-start<.25
-        assert w.result is not None and not w.result.complete
-        w.refresh()
-    assert len(ticks)>1
-    timer.stop()
+    try:
+        for _ in range(20):
+            before=len(ticks);w.run();pump_until(lambda:len(ticks)>before,1)
+            start=time.monotonic();w.cancel()
+            pump_until(lambda:w.worker is None,2)
+            assert time.monotonic()-start<.25
+            assert w.result is not None and not w.result.complete
+        assert len(ticks)>1
+    finally:
+        timer.stop()
+        w.cancel()
+        if w.worker is not None:
+            w.worker.wait(2000)
+            app.processEvents()
     w.worker_result(simulate(example("sampled_delay")),w.request)
     assert w.status.text()=="Discarded stale run"
     screenshot=tmp_path/"r7-studio.png";assert w.grab().save(str(screenshot))
