@@ -88,6 +88,7 @@ class Studio(QMainWindow):
         self.cursor=pg.InfiniteLine(angle=90,movable=False);self.plot.addItem(self.cursor)
         self.detail_plot=pg.PlotWidget();self.detail_plot.setLabel("bottom","Time",units="s");self.detail_plot.setLabel("left","Derived channels (legend units)");self.detail_plot.addLegend();self.detail_plot.setXLink(self.plot);bl.addWidget(self.detail_plot)
         self.detail_cursor=pg.InfiniteLine(angle=90,movable=False);self.detail_plot.addItem(self.detail_cursor)
+        self.trace_items={};self.detail_items={};self.detail_fills={}
         bd=QDockWidget("Synchronized traces",self);bd.setWidget(bottom);self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea,bd)
         self.timer=QTimer(self);self.timer.timeout.connect(self.advance)
         self.editor.textChanged.connect(self.changed);self.tabs.currentChanged.connect(lambda _:self.scrub(self.timeline.value()))
@@ -282,9 +283,9 @@ class Studio(QMainWindow):
 
     def start_worker(self,project,request,output=None,result=None,formats=None):
         self.worker=Worker(project,request,output,result,formats)
-        self.worker.completed.connect(self.worker_result);self.worker.failed.connect(self.worker_error)
+        self.worker.completed.connect(self.worker_result,Qt.ConnectionType.QueuedConnection);self.worker.failed.connect(self.worker_error,Qt.ConnectionType.QueuedConnection)
         self.worker.progress.connect(self.worker_progress,Qt.ConnectionType.QueuedConnection)
-        self.worker.finished.connect(self.worker_finished);self.worker.start();self.status.setText("Working…")
+        self.worker.finished.connect(self.worker_finished,Qt.ConnectionType.QueuedConnection);self.worker.start();self.status.setText("Working…")
 
     def cancel(self):
         self.queued=None
@@ -294,9 +295,11 @@ class Studio(QMainWindow):
     def worker_progress(self,p,q):
         if q==self.request: self.status.setText(f"Simulating {p:.0%}")
 
+    @Slot(str,int)
     def worker_error(self,message,request):
         if request==self.request: self.status.setText(message)
 
+    @Slot()
     def worker_finished(self):
         worker=self.sender()
         if worker is not self.worker: return
@@ -305,6 +308,7 @@ class Studio(QMainWindow):
         if self.queued:
             p,q=self.queued;self.queued=None;self.start_worker(p,q)
 
+    @Slot(object,int)
     def worker_result(self,r,request):
         if request!=self.request: return
         if isinstance(r,dict): self.status.setText("Export complete");return
@@ -315,23 +319,61 @@ class Studio(QMainWindow):
         self.status.setText(f"{len(r.time_s)} samples; "+("complete" if r.complete else str(r.diagnostics)))
         self.scrub(0)
 
+    def _sync_curves(self,plot,items,series,fills=None,bands=None):
+        """Keep curve/legend ownership stable across repeated and partial runs."""
+        bands=bands or {}
+        if fills is not None:
+            for key,fill in list(fills.items()):
+                if key not in bands or any(k not in series for k in key):
+                    plot.removeItem(fill);del fills[key]
+        legend=plot.getPlotItem().legend
+        for key in list(items):
+            if key not in series:
+                curve=items.pop(key)
+                # PlotItem.removeItem removes its legend sample before detaching
+                # the curve. Do not clear the ViewBox or reparent the cursor.
+                plot.removeItem(curve)
+        for key,(t,y,label,pen) in series.items():
+            if key in items:
+                items[key].setData(t,y)
+            else:
+                curve=plot.plot(t,y,name=label,pen=pen)
+                curve.setDownsampling(auto=True,method="peak")
+                items[key]=curve
+        if fills is not None:
+            for key in bands:
+                if key not in fills:
+                    lo,hi=key
+                    fill=pg.FillBetweenItem(items[lo],items[hi],brush=pg.mkBrush(80,160,210,65))
+                    plot.addItem(fill);fills[key]=fill
+        # A legend only references currently attached named curves.
+        if legend is not None and not items: legend.hide()
+        elif legend is not None: legend.show()
+
     def redraw_plots(self,*_):
         if self.result is None: return
-        r=self.result;self.plot.removeItem(self.cursor);self.plot.clear();self.plot.addItem(self.cursor)
-        self.detail_plot.removeItem(self.detail_cursor);self.detail_plot.clear();self.detail_plot.addItem(self.detail_cursor)
+        r=self.result;traces={};details={};bands={}
         for i,(name,values,unit) in enumerate(derived_signals(r)):
             if "±1σ" in name:
-                lo=self.detail_plot.plot(r.time_s,values[:,0],pen=pg.intColor(i),name=name+" ("+str(unit)+")")
-                hi=self.detail_plot.plot(r.time_s,values[:,1],pen=pg.intColor(i));self.detail_plot.addItem(pg.FillBetweenItem(lo,hi,brush=pg.mkBrush(80,160,210,65)))
+                lo=(name,0);hi=(name,1)
+                details[lo]=(r.time_s,values[:,0],name+" ("+str(unit)+")",pg.intColor(i))
+                details[hi]=(r.time_s,values[:,1],None,pg.intColor(i))
+                bands[(lo,hi)]=True
             else:
-                for j,y in enumerate(values.T): self.detail_plot.plot(r.time_s,y,name=f"{name}[{j}] ({unit})",pen=pg.intColor(i+j))
+                for j,y in enumerate(values.T):
+                    details[(name,j)]=(r.time_s,y,f"{name}[{j}] ({unit})",pg.intColor(i+j))
         for i,(name,a) in enumerate(r.arrays.items()):
             for j,y in enumerate(a.T):
-                curve=self.plot.plot(r.time_s,y,name=f"{name}[{j}] ({channel_label(r.units,name,j)})",pen=pg.intColor(i*3+j));curve.setDownsampling(auto=True,method="peak")
+                label=f"{name}[{j}] ({channel_label(r.units,name,j)})"
+                traces[("current",label)]=(r.time_s,y,label,pg.intColor(i*3+j))
         p=self.previous
         if self.compare.isChecked() and p and p.complete and r.complete and dict(p.units)==dict(r.units) and np.array_equal(p.time_s,r.time_s):
             for i,(name,a) in enumerate(p.arrays.items()):
-                for j,y in enumerate(a.T): self.plot.plot(p.time_s,y,name=f"Previous {name}[{j}]",pen=pg.mkPen(pg.intColor(i*3+j),style=Qt.PenStyle.DashLine))
+                for j,y in enumerate(a.T):
+                    label=f"Previous {name}[{j}] ({channel_label(p.units,name,j)})"
+                    traces[("previous",label)]=(p.time_s,y,label,pg.mkPen(pg.intColor(i*3+j),style=Qt.PenStyle.DashLine))
+        self._sync_curves(self.plot,self.trace_items,traces)
+        self._sync_curves(self.detail_plot,self.detail_items,details,self.detail_fills,bands)
 
     def scrub(self,k):
         if self.result is None or k>=len(self.result.time_s): return

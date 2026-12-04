@@ -34,6 +34,21 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
     monkeypatch.setattr(QFileDialog,"getOpenFileName",lambda *a:("",""))
     old=w.project.file_digest;w.open();assert w.project.file_digest==old
     w.result=simulate(p);w.redraw_plots();w.timeline.setRange(0,500);w.timeline.setValue(100)
+    # Redraws must preserve cursor, curve and legend ownership.
+    curves=dict(w.trace_items);legend=w.plot.getPlotItem().legend
+    for _ in range(10):
+        w.redraw_plots();app.processEvents()
+        assert all(w.trace_items[key] is item for key,item in curves.items())
+        assert len(legend.items)==len(curves)
+    assert w.cursor.scene() is w.plot.scene()
+    w.previous=w.result;w.compare.setChecked(True);app.processEvents()
+    assert len(legend.items)==2*len(curves)
+    w.compare.setChecked(False);app.processEvents()
+    assert len(legend.items)==len(curves)
+    w.result=simulate(example("noisy_kalman"));w.redraw_plots();app.processEvents()
+    assert w.detail_fills
+    w.result=simulate(p);w.redraw_plots();app.processEvents()
+    assert not w.detail_fills and len(legend.items)==len(curves)
     assert w.detail_cursor.value()==pytest.approx(1)
     w.editor.insertPlainText(" ");assert "STALE" in w.freshness.text()
     w.refresh()
@@ -54,6 +69,8 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
             pump_until(lambda:w.worker is None,2)
             assert time.monotonic()-start<.25
             assert w.result is not None and not w.result.complete
+            assert len(legend.items)==len(curves)
+            assert all(item.scene() is w.plot.scene() for item in w.trace_items.values())
         assert len(ticks)>1
     finally:
         timer.stop()
