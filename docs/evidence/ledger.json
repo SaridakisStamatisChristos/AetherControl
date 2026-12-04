@@ -2,218 +2,297 @@
   "schema": "aether.control.evidence/1",
   "scope": "A1-F5",
   "state": "PARTIAL",
+  "evidence": {
+    "observed_revision": "54892d6370fae6e180e66fae4de2f190e10e4243",
+    "observed_full_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47333827260",
+    "observed_scoped_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47333827338",
+    "observed": {
+      "ubuntu_py311": "77 passed; offline smoke passed",
+      "ubuntu_py312": "77 passed; offline smoke passed",
+      "windows_py311": "76 passed; one legacy FFmpeg decoding option failure; offline smoke passed",
+      "windows_py312": "76 passed; one legacy FFmpeg decoding option failure; offline smoke passed"
+    },
+    "new_revision": "701b9eb24d4b446124506595d9c9710451a0bb7b",
+    "new_full_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47334336591",
+    "new_scoped_run": "https://github.com/SaridakisStamatisChristos/AetherControl/actions/runs/47334336549",
+    "new_result": "not asserted; inspect actual checks",
+    "command": "python -m pytest -q (required studio and media enabled in qualification jobs)",
+    "manual_desktop": "UNVERIFIED",
+    "reference_benchmark": "UNVERIFIED",
+    "merge": "not authorized"
+  },
   "packets": [
     {
       "id": "A1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Repository/platform",
+      "state": "PARTIAL",
+      "implementation": "Installed-wheel and offline smoke on Ubuntu and Windows; locked wheelhouse; CLI doctor.",
+      "remaining": "Explicit core-only missing-Qt installed-wheel and typing evidence."
     },
     {
       "id": "A2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Schema/persistence",
+      "state": "PARTIAL",
+      "implementation": "22 malformed fixtures; semantic digest; injected replace failure.",
+      "remaining": "Broader property and compressed-payload adversaries."
     },
     {
       "id": "A3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Models",
+      "state": "PARTIAL",
+      "implementation": "Static MIMO gain and analytic transfer response; physical parameter checks; tiny feedthrough regression.",
+      "remaining": "Remaining hand-calculated derivative and pathological normalization cases."
     },
     {
       "id": "A4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Timebase",
+      "state": "PARTIAL",
+      "implementation": "Tick limits, complete/partial arrays and deterministic source RNG; seed/prefix tests added at 701b9eb.",
+      "remaining": "Full overflow and allocation adversaries; latest tests not yet observed."
     },
     {
       "id": "A5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Oracles",
+      "state": "PARTIAL",
+      "implementation": "Independent scalar, physical and covariance references; deliberate sign-mutant rejection.",
+      "remaining": "Full fixture-to-requirement trace and comprehensive clock mutation evidence."
     },
     {
       "id": "B1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Held-input LTI",
+      "state": "PARTIAL",
+      "implementation": "Exact scalar, singular integrator, double-integrator, geometric recurrence tests.",
+      "remaining": "Extreme-step and nonfinite exponential adversaries."
     },
     {
       "id": "B2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Responses",
+      "state": "PARTIAL",
+      "implementation": "Step, impulse Dirac handling and forced recurrence; public dispatcher added.",
+      "remaining": "Complete MIMO/arbitrary-held-input and nonuniform-clock gate."
     },
     {
       "id": "B3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Frequency",
+      "state": "PARTIAL",
+      "implementation": "First-order amplitude/phase, singular-frequency mask, complex and singular-value calculation.",
+      "remaining": "All MIMO/negative-gain/zero/Nyquist oracle and plot agreement cases."
     },
     {
       "id": "B4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Stability/ranks",
+      "state": "PARTIAL",
+      "implementation": "Internal eigenvalues, boundary/uncertain classification and SVD ranks.",
+      "remaining": "Hidden-unstable, near-defective, PBH and complete classification fixtures."
     },
     {
       "id": "B5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Interconnections",
+      "state": "PARTIAL",
+      "implementation": "Feedback, root locus and finite-grid margins checked analytically.",
+      "remaining": "Series/parallel public interface and multi-crossing/cancellation adversaries."
     },
     {
       "id": "C1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Typed registry",
+      "state": "PARTIAL",
+      "implementation": "Typed vector ports, unit validation, malformed graph cases.",
+      "remaining": "Complete vector signed-sum/fan-out and registry mutation tests."
     },
     {
       "id": "C2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Causality",
+      "state": "PARTIAL",
+      "implementation": "Feedthrough-cycle rejection, stable graph schedule and 30 permutations.",
+      "remaining": "Explicit delayed-loop and two-integrator cascade oracle."
     },
     {
       "id": "C3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Network simulation",
+      "state": "PARTIAL",
+      "implementation": "501-point sampled loop and analytic circular unicycle trajectory.",
+      "remaining": "Mutation during run, nonfinite-prefix and all clock adversaries."
     },
     {
       "id": "C4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "PID",
+      "state": "PARTIAL",
+      "implementation": "Hand recurrence, derivative filter, clamping/back-calculation and negative sign tests.",
+      "remaining": "Full final-tick and initial derivative/measurement parameter coverage."
     },
     {
       "id": "C5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Tuning",
+      "state": "PARTIAL",
+      "implementation": "Grid search, numeric indexed sweep, response metrics.",
+      "remaining": "Complete invalid trials, metric oracle and sweep provenance cases."
     },
     {
       "id": "D1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Control design",
+      "state": "PARTIAL",
+      "implementation": "CARE/DARE, pole placement, equilibrium and residual checks.",
+      "remaining": "All infeasible/ill-conditioned and target-pole fixture gates."
     },
     {
       "id": "D2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Observer",
+      "state": "PARTIAL",
+      "implementation": "Scalar error decay and observer gain API.",
+      "remaining": "Independent augmented observer-feedback recurrence and unobservable adversaries."
     },
     {
       "id": "D3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Kalman",
+      "state": "PARTIAL",
+      "implementation": "Joseph update, missing measurement SDK, 1000-step covariance and 200-trial bootstrap.",
+      "remaining": "Graph process noise/missing measurement support and dimensional covariance scope."
     },
     {
       "id": "D4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Physical library",
+      "state": "PARTIAL",
+      "implementation": "Energy, motor equilibrium, pendulum period and circular unicycle tests.",
+      "remaining": "Remaining straight path and invalid physical parameter oracles."
     },
     {
       "id": "D5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Gallery",
+      "state": "PARTIAL",
+      "implementation": "15 editable examples run through public kernel; per-template parameter edit tests added at 701b9eb.",
+      "remaining": "Latest per-template tests and documentation of all independent invariants."
     },
     {
       "id": "E1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Workspace",
+      "state": "PARTIAL",
+      "implementation": "Actual offscreen edit, save/reload, undo and screenshot test.",
+      "remaining": "Manual display smoke, cancellation dialogs, saved screenshot artifacts."
     },
     {
       "id": "E2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Canvas",
+      "state": "PARTIAL",
+      "implementation": "Native drag/port canvas, invalid connection rejection, layout editing.",
+      "remaining": "Full GUI wiring, overlap/delete, keyboard and layout-only invariance tests."
     },
     {
       "id": "E3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Plots",
+      "state": "PARTIAL",
+      "implementation": "Recorded cursor, compare, Bode/poles/root locus plots.",
+      "remaining": "Covariance uncertainty band, complete min/max decimation and linked-axis gates."
     },
     {
       "id": "E4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Animation",
+      "state": "PARTIAL",
+      "implementation": "Recorded-state geometry and real 60-frame physical video.",
+      "remaining": "Full camera/interpolation/scale/angle adversarial matrix."
     },
     {
       "id": "E5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Worker",
+      "state": "PARTIAL",
+      "implementation": "Worker jobs, cancel, run IDs and stale state handling.",
+      "remaining": "250 ms cancellation, 20 lifecycle iterations and actual desktop responsiveness."
     },
     {
       "id": "F1",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "SDK/CLI",
+      "state": "PARTIAL",
+      "implementation": "Installed package, doctor, simulation and scientific commands; analysis dispatcher and installed command equivalence tests added.",
+      "remaining": "Full diagnostics/exit codes, optional GUI isolation and latest exact-head tests."
     },
     {
       "id": "F2",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Exports",
+      "state": "PARTIAL",
+      "implementation": "Scientific manifests, real PNG/SVG/CSV/NPZ/MP4, FFprobe, actual frame decode on Ubuntu.",
+      "remaining": "Windows independent frame-decode repair pending; full cancellation/encoder/path adversaries."
     },
     {
       "id": "F3",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Exchange",
+      "state": "PARTIAL",
+      "implementation": "Standalone model/time-series roundtrips and corrupt/path/version checks.",
+      "remaining": "All five peer fixtures; actual sibling interoperability UNVERIFIED."
     },
     {
       "id": "F4",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Install",
+      "state": "PARTIAL",
+      "implementation": "Four OS/Python exact locks; hashed wheelhouse; offline smoke passed all four on 54892d6.",
+      "remaining": "Repeated/read-only/missing dependency install tests and manual desktop launch."
     },
     {
       "id": "F5",
-      "state": "UNVERIFIED",
-      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+      "title": "Release",
+      "state": "PARTIAL",
+      "implementation": "Full four-lane matrix executed, evidence artifacts preserved; earlier two Ubuntu lanes passed 77 tests each.",
+      "remaining": "Exact final matrix, manual desktop, complete ledger/gates, benchmark qualification and owner license authorization."
     }
   ],
   "requirements": [
     {
       "id": "R01",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R02",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R03",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R04",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R05",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R06",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R07",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R08",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R09",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R10",
-      "state": "UNVERIFIED",
-      "rationale": "Advanced G–L retained in source handoff; not authorized for implementation."
+      "state": "PARTIAL",
+      "rationale": "Advanced campaigns G–L remain reserved; no implementation authorized."
     },
     {
       "id": "R11",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     },
     {
       "id": "R12",
-      "state": "UNVERIFIED",
-      "rationale": "Full requirement evidence not yet established."
+      "state": "PARTIAL",
+      "rationale": "Trace through original handoff and packet evidence; full requirement closure not asserted."
     }
   ]
 }
