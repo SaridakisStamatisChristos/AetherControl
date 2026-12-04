@@ -86,9 +86,16 @@ class Studio(QMainWindow):
         bottom=QWidget();bl=QVBoxLayout(bottom)
         self.plot=pg.PlotWidget();self.plot.setLabel("bottom","Time",units="s");self.plot.setLabel("left","Recorded signal");self.plot.addLegend();bl.addWidget(self.plot)
         self.cursor=pg.InfiniteLine(angle=90,movable=False);self.plot.addItem(self.cursor)
-        self.detail_plot=pg.PlotWidget();self.detail_plot.setLabel("bottom","Time",units="s");self.detail_plot.setLabel("left","Derived channels (legend units)");self.detail_plot.addLegend();self.detail_plot.setXLink(self.plot);bl.addWidget(self.detail_plot)
+        self.detail_plot=pg.PlotWidget();self.detail_plot.setLabel("bottom","Time",units="s");self.detail_plot.setLabel("left","Derived channels (legend units)");self.detail_plot.addLegend();bl.addWidget(self.detail_plot)
         self.detail_cursor=pg.InfiniteLine(angle=90,movable=False);self.detail_plot.addItem(self.detail_cursor)
         self.trace_items={};self.detail_items={};self.detail_fills={}
+        # Never use ViewBox.linkView across two separate graphics scenes: its
+        # screen-geometry dependent auto-range can recurse during paint.
+        self.range_sync=False;self.plot_clock=None
+        self.trace_view=self.plot.getViewBox();self.detail_view=self.detail_plot.getViewBox()
+        for view in (self.trace_view,self.detail_view): view.enableAutoRange(axis=pg.ViewBox.XAxis,enable=False)
+        self.trace_view.sigXRangeChanged.connect(self.sync_trace_range)
+        self.detail_view.sigXRangeChanged.connect(self.sync_detail_range)
         bd=QDockWidget("Synchronized traces",self);bd.setWidget(bottom);self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea,bd)
         self.timer=QTimer(self);self.timer.timeout.connect(self.advance)
         self.editor.textChanged.connect(self.changed);self.tabs.currentChanged.connect(lambda _:self.scrub(self.timeline.value()))
@@ -319,6 +326,22 @@ class Studio(QMainWindow):
         self.status.setText(f"{len(r.time_s)} samples; "+("complete" if r.complete else str(r.diagnostics)))
         self.scrub(0)
 
+    def _sync_range(self,target,limits):
+        if self.range_sync: return
+        lo,hi=map(float,limits)
+        if not np.isfinite([lo,hi]).all() or hi<=lo: return
+        current=target.viewRange()[0]
+        if np.allclose(current,[lo,hi],rtol=1e-12,atol=1e-12): return
+        self.range_sync=True
+        try: target.setXRange(lo,hi,padding=0)
+        finally: self.range_sync=False
+
+    def sync_trace_range(self,view,limits):
+        self._sync_range(self.detail_view,limits)
+
+    def sync_detail_range(self,view,limits):
+        self._sync_range(self.trace_view,limits)
+
     def _sync_curves(self,plot,items,series,fills=None,bands=None):
         """Keep curve/legend ownership stable across repeated and partial runs."""
         bands=bands or {}
@@ -374,6 +397,12 @@ class Studio(QMainWindow):
                     traces[("previous",label)]=(p.time_s,y,label,pg.mkPen(pg.intColor(i*3+j),style=Qt.PenStyle.DashLine))
         self._sync_curves(self.plot,self.trace_items,traces)
         self._sync_curves(self.detail_plot,self.detail_items,details,self.detail_fills,bands)
+        clock=(r.config.sample_s,r.config.duration_s)
+        if clock!=self.plot_clock:
+            self.plot_clock=clock
+            end=max(clock)
+            self.trace_view.setXRange(0,end,padding=0)
+            self._sync_range(self.detail_view,(0,end))
 
     def scrub(self,k):
         if self.result is None or k>=len(self.result.time_s): return

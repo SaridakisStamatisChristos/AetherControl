@@ -41,6 +41,10 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
         assert all(w.trace_items[key] is item for key,item in curves.items())
         assert len(legend.items)==len(curves)
     assert w.cursor.scene() is w.plot.scene()
+    w.trace_view.setXRange(.25,1.25,padding=0);app.processEvents()
+    np.testing.assert_allclose(w.detail_view.viewRange()[0],[.25,1.25],atol=1e-10)
+    w.detail_view.setXRange(.5,2.,padding=0);app.processEvents()
+    np.testing.assert_allclose(w.trace_view.viewRange()[0],[.5,2.],atol=1e-10)
     w.previous=w.result;w.compare.setChecked(True);app.processEvents()
     assert len(legend.items)==2*len(curves)
     w.compare.setChecked(False);app.processEvents()
@@ -51,6 +55,8 @@ def test_r7_graph_and_worker(tmp_path,monkeypatch,bounded_gui_test):
     assert not w.detail_fills and len(legend.items)==len(curves)
     assert w.detail_cursor.value()==pytest.approx(1)
     w.editor.insertPlainText(" ");assert "STALE" in w.freshness.text()
+    monkeypatch.setattr(QFileDialog,"getSaveFileName",lambda *a:("",""))
+    dirty=w.editor.toPlainText();w.save();assert w.editor_dirty and w.editor.toPlainText()==dirty
     w.refresh()
     # Slow bounded chunk uses real simulator. Timer activity and cancellation use the actual worker.
     ticks=[];timer=QTimer();timer.timeout.connect(lambda:ticks.append(time.monotonic()));timer.start(5)
