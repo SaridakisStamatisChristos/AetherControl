@@ -1,0 +1,219 @@
+{
+  "schema": "aether.control.evidence/1",
+  "scope": "A1-F5",
+  "state": "PARTIAL",
+  "packets": [
+    {
+      "id": "A1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "A2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "A3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "A4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "A5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "B1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "B2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "B3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "B4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "B5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "C1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "C2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "C3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "C4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "C5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "D1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "D2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "D3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "D4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "D5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "E1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "E2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "E3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "E4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "E5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "F1",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "F2",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "F3",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "F4",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    },
+    {
+      "id": "F5",
+      "state": "UNVERIFIED",
+      "rationale": "Implementation and/or acceptance evidence incomplete; see checkpoint and master handoff."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R01",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R02",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R03",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R04",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R05",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R06",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R07",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R08",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R09",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R10",
+      "state": "UNVERIFIED",
+      "rationale": "Advanced G–L retained in source handoff; not authorized for implementation."
+    },
+    {
+      "id": "R11",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    },
+    {
+      "id": "R12",
+      "state": "UNVERIFIED",
+      "rationale": "Full requirement evidence not yet established."
+    }
+  ]
+}

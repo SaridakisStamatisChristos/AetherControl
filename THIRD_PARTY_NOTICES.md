@@ -1,0 +1,2 @@
+# Dependency provenance (preliminary)
+NumPy, SciPy, python-control: BSD-style licenses. Matplotlib: PSF-derived license. PySide6: Qt community LGPL/GPL terms as applicable; PyQtGraph: MIT. FFmpeg is an external executable; license depends on installed build and encoder options. Upstream metadata and bundled native licenses must be collected for the exact installed platform wheels before distribution. No third-party sources copied into this repository. No project license selected by this implementation.

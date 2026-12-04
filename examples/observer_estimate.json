@@ -1,0 +1,117 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "observer_estimate",
+  "title": "observer estimate",
+  "models": [
+    {
+      "id": "plant",
+      "kind": "state_space",
+      "domain": "discrete",
+      "A": [
+        [
+          0.98
+        ]
+      ],
+      "B": [
+        [
+          0.02
+        ]
+      ],
+      "C": [
+        [
+          1
+        ]
+      ],
+      "D": [
+        [
+          0
+        ]
+      ],
+      "states": [
+        {
+          "name": "x",
+          "unit": "1",
+          "scale": 1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "u",
+          "unit": "1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "unit": "1"
+        }
+      ],
+      "sample_s": 0.01
+    }
+  ],
+  "graph": {
+    "blocks": [
+      {
+        "id": "u",
+        "kind": "constant",
+        "params": {
+          "value": 1,
+          "unit": "1"
+        }
+      },
+      {
+        "id": "p",
+        "kind": "plant",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            1
+          ]
+        }
+      },
+      {
+        "id": "e",
+        "kind": "observer",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            0
+          ],
+          "L": [
+            [
+              0.3
+            ]
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "u.out",
+        "to": "p.in"
+      },
+      {
+        "from": "u.out",
+        "to": "e.u"
+      },
+      {
+        "from": "p.out",
+        "to": "e.y"
+      }
+    ],
+    "probes": [
+      "p.out",
+      "e.out"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "zoh",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {},
+  "extensions": {}
+}

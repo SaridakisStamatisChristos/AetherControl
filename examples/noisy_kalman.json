@@ -1,0 +1,157 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "noisy_kalman",
+  "title": "noisy kalman",
+  "models": [
+    {
+      "id": "plant",
+      "kind": "state_space",
+      "domain": "discrete",
+      "A": [
+        [
+          0.98
+        ]
+      ],
+      "B": [
+        [
+          0.02
+        ]
+      ],
+      "C": [
+        [
+          1
+        ]
+      ],
+      "D": [
+        [
+          0
+        ]
+      ],
+      "states": [
+        {
+          "name": "x",
+          "unit": "1",
+          "scale": 1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "u",
+          "unit": "1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "unit": "1"
+        }
+      ],
+      "sample_s": 0.01
+    }
+  ],
+  "graph": {
+    "blocks": [
+      {
+        "id": "u",
+        "kind": "constant",
+        "params": {
+          "value": 1,
+          "unit": "1"
+        }
+      },
+      {
+        "id": "p",
+        "kind": "plant",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            1
+          ]
+        }
+      },
+      {
+        "id": "e",
+        "kind": "kalman",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            0
+          ],
+          "P": [
+            [
+              1
+            ]
+          ],
+          "Q": [
+            [
+              0.001
+            ]
+          ],
+          "R": [
+            [
+              0.04
+            ]
+          ]
+        }
+      },
+      {
+        "id": "n",
+        "kind": "seeded_noise",
+        "params": {
+          "std": 0.2,
+          "unit": "1"
+        }
+      },
+      {
+        "id": "sum",
+        "kind": "sum",
+        "params": {
+          "signs": [
+            1,
+            1
+          ],
+          "width": 1,
+          "unit": "1"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "u.out",
+        "to": "p.in"
+      },
+      {
+        "from": "u.out",
+        "to": "e.u"
+      },
+      {
+        "from": "p.out",
+        "to": "sum.in0"
+      },
+      {
+        "from": "n.out",
+        "to": "sum.in1"
+      },
+      {
+        "from": "sum.out",
+        "to": "e.y"
+      }
+    ],
+    "probes": [
+      "p.out",
+      "e.out",
+      "sum.out",
+      "e.variance"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "zoh",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {},
+  "extensions": {}
+}

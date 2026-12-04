@@ -1,0 +1,165 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "motor_speed_normalized",
+  "title": "motor speed normalized",
+  "models": [
+    {
+      "id": "plant",
+      "kind": "state_space",
+      "domain": "continuous",
+      "A": [
+        [
+          -2,
+          -0.2
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "B": [
+        [
+          2
+        ],
+        [
+          0
+        ]
+      ],
+      "C": [
+        [
+          0,
+          1
+        ]
+      ],
+      "D": [
+        [
+          0
+        ]
+      ],
+      "states": [
+        {
+          "name": "current",
+          "unit": "1"
+        },
+        {
+          "name": "speed",
+          "unit": "1"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "u",
+          "unit": "1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "unit": "1"
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "blocks": [
+      {
+        "id": "r",
+        "kind": "step",
+        "params": {
+          "before": 0,
+          "after": 1,
+          "time_s": 0,
+          "unit": "1"
+        }
+      },
+      {
+        "id": "e",
+        "kind": "sum",
+        "params": {
+          "signs": [
+            1,
+            -1
+          ],
+          "unit": "1",
+          "width": 1
+        }
+      },
+      {
+        "id": "c",
+        "kind": "gain",
+        "params": {
+          "gain": [
+            [
+              2
+            ]
+          ],
+          "input_unit": "1",
+          "output_unit": "1"
+        }
+      },
+      {
+        "id": "p",
+        "kind": "plant",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "r.out",
+        "to": "e.in0"
+      },
+      {
+        "from": "p.out",
+        "to": "e.in1"
+      },
+      {
+        "from": "e.out",
+        "to": "c.in"
+      },
+      {
+        "from": "c.out",
+        "to": "p.in"
+      }
+    ],
+    "probes": [
+      "r.out",
+      "p.out",
+      "c.out"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "zoh",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {
+    "positions": {
+      "r": [
+        0,
+        0
+      ],
+      "e": [
+        120,
+        0
+      ],
+      "c": [
+        240,
+        0
+      ],
+      "p": [
+        360,
+        0
+      ]
+    }
+  },
+  "extensions": {}
+}
