@@ -2,6 +2,8 @@ import argparse
 import importlib.util
 import json
 import shutil
+import platform
+import subprocess
 import sys
 from pathlib import Path
 from importlib.metadata import version
@@ -45,6 +47,14 @@ def main(argv=None):
         if a.command=="doctor":
             data={k:bool(importlib.util.find_spec(k)) for k in ("numpy","scipy","control","matplotlib","PySide6","pyqtgraph")}
             data.update(version=version("aethercontrol"),ffmpeg=shutil.which("ffmpeg"),ffprobe=shutil.which("ffprobe"))
+            data["platform"]=platform.platform();data["cpu"]=platform.processor() or platform.machine()
+            data["dependency_versions"]={k:version(k) for k in ("numpy","scipy","control","matplotlib","PySide6","pyqtgraph") if data[k]}
+            data["encoders"]=[]
+            if data["ffmpeg"]:
+                try:
+                    enc=subprocess.run([data["ffmpeg"],"-hide_banner","-encoders"],capture_output=True,text=True,timeout=10,check=True).stdout
+                    data["encoders"]=[k for k in ("libx264","mpeg4") if k in enc]
+                except (OSError,subprocess.SubprocessError): pass
             print(json.dumps(data));return 0 if all(data[k] for k in ("numpy","scipy","control","matplotlib")) else 3
         if a.command=="examples":
             if a.action=="list": print("\n".join(names()))

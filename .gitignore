@@ -7,3 +7,7 @@ build/
 .pytest_cache/
 runs/
 exports/
+
+.wheelhouse/
+license-inventory/
+qualification.xml
