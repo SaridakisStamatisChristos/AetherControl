@@ -154,6 +154,8 @@ def checked_npz(path,expected):
         if len(info)>1000 or sum(i.file_size for i in info)>180_000_000 or set(i.filename for i in info)!={k+".npy" for k in expected} or len({i.filename for i in info})!=len(info):
             raise ControlError("unsafe array archive",code="RESOURCE_LIMIT")
         for i in info:
+            # Float64 zero-filled scientific arrays compress extremely well; cap by absolute expansion and a generous ratio.
+            if i.file_size>max(1_048_576,2000*max(1,i.compress_size)): raise ControlError("array compression ratio limit",code="RESOURCE_LIMIT")
             if "/" in i.filename or "\\" in i.filename or i.file_size<16: raise ControlError("unsafe array member")
             with z.open(i) as stream:
                 ver=fmt.read_magic(stream)

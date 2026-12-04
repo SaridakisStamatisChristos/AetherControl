@@ -50,7 +50,9 @@ def _compile(project,config,allow_incomplete=False,ports_only=False):
             for k,v in p.items():
                 if k!="unit": array(v,None if kind=="constant" and k=="value" else (),b+"."+k)
             if kind=="seeded_noise": positive(p["std"],b,True)
-            if kind=="step": positive(p["time_s"],b,True)
+            if kind=="step":
+                event=positive(p["time_s"],b,True)/config.sample_s
+                if not np.isfinite(event) or abs(event-round(event))>1e-9: raise ControlError("step time must be on the logical clock",b,"DOMAIN_MISMATCH")
             v=array(p["value"]) if kind=="constant" else np.zeros(1)
             if v.ndim>1: raise ControlError("constant vector",b)
             o("out",int(v.size),unit)
@@ -190,9 +192,7 @@ def simulate(plan,config=None,progress=None,cancel=None):
             for port in order:
                 b,name=port.split(".");kind,p=blocks[b]
                 if kind=="constant": v=np.atleast_1d(p["value"])
-                elif kind=="step":
-                    # Threshold comparison in ticks with the declared clock tolerance.
-                    v=[p["after"] if k+1e-9>=p["time_s"]/h else p["before"]]
+                elif kind=="step": v=[p["after"] if k>=round(p["time_s"]/h) else p["before"]]
                 elif kind=="ramp": v=[p.get("offset",0)+p["slope"]*now]
                 elif kind=="sine": v=[p.get("offset",0)+p["amplitude"]*np.sin(p["omega"]*now+p.get("phase",0))]
                 elif kind=="seeded_noise": v=[rng[b].normal(p.get("offset",0),p["std"])]
@@ -221,7 +221,10 @@ def simulate(plan,config=None,progress=None,cancel=None):
                 if kind=="unit_delay": nexts[b]=get(b,"in")
                 elif kind=="integrator": nexts[b]=array(states[b]+h*get(b,"in"))
                 elif kind=="plant":
-                    _,s=runtime[b];nexts[b]=array(s.A@states[b]+s.B@get(b,"in"))
+                    _,s=runtime[b]
+                    with np.errstate(over="ignore",invalid="ignore"):
+                        nxt=s.A@states[b]+s.B@get(b,"in")
+                    nexts[b]=array(nxt,path=b+".state")
                 elif kind=="kalman":
                     x,P=kalman_cache[b];nexts[b]=(x,P,get(b,"u"))
                 elif kind=="observer":

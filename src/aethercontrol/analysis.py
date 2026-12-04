@@ -15,7 +15,9 @@ def discretize(model, sample_s, method="zoh"):
     if s.n==0: return StateSpace(s.A,s.B,s.C,s.D,"discrete",h)
     if method=="zoh":
         q=np.zeros((s.n+s.m,s.n+s.m));q[:s.n,:s.n]=s.A;q[:s.n,s.n:]=s.B
-        e=linalg.expm(h*q)
+        with np.errstate(over="ignore",invalid="ignore"):
+            e=linalg.expm(h*q)
+        if not np.isfinite(e).all(): raise ControlError("nonfinite matrix exponential",code="NUMERICAL_FAILURE")
         return StateSpace(e[:s.n,:s.n],e[:s.n,s.n:],s.C,s.D,"discrete",h)
     a,b,c,d,_=signal.cont2discrete((s.A,s.B,s.C,s.D),h,method=method)
     return StateSpace(a,b,c,d,"discrete",h)
@@ -50,11 +52,17 @@ def forced_response(model,t,u,x0=None):
     return xs,ys
 
 def step_response(model,t,channel=0):
-    s=ss(model);u=np.zeros((len(t),s.m));u[:,channel]=1.
+    s=ss(model);t=array(t)
+    if t.ndim!=1 or not len(t) or type(channel) is not int or not 0<=channel<s.m: raise ControlError("invalid time or input channel")
+    if len(t)*s.m>20_000_000: raise ControlError("input allocation limit",code="RESOURCE_LIMIT")
+    u=np.zeros((len(t),s.m));u[:,channel]=1.
     return forced_response(s,t,u)[1]
 
 def impulse_response(model,t,channel=0):
-    s=ss(model);u=np.zeros((len(t),s.m))
+    s=ss(model);t=array(t)
+    if t.ndim!=1 or not len(t) or type(channel) is not int or not 0<=channel<s.m: raise ControlError("invalid time or input channel")
+    if len(t)*s.m>20_000_000: raise ControlError("input allocation limit",code="RESOURCE_LIMIT")
+    u=np.zeros((len(t),s.m))
     if s.domain=="continuous":
         return forced_response(s,t,u,s.B[:,channel])[1],s.D[:,channel]
     u[0,channel]=1.
@@ -64,6 +72,7 @@ def frequency_response(model,omega):
     s=ss(model);w=array(omega)
     if w.ndim!=1 or np.any(w<0) or (s.domain=="discrete" and np.any(w>np.pi/s.sample_s)):
         raise ControlError("frequency outside domain")
+    if len(w)*s.p*s.m>2_000_000: raise ControlError("frequency allocation limit",code="RESOURCE_LIMIT")
     g=np.empty((len(w),s.p,s.m),complex);valid=np.ones(len(w),bool)
     for i,f in enumerate(w):
         z=1j*f if s.domain=="continuous" else np.exp(1j*f*s.sample_s)
@@ -88,13 +97,15 @@ def stability(model):
 
 def ranks(model):
     s=ss(model)
-    if not s.n: return {"controllability":0,"observability":0}
+    if not s.n: return {"controllability":0,"observability":0,"controllability_singular_values":np.empty(0),"observability_singular_values":np.empty(0)}
     c=np.hstack([np.linalg.matrix_power(s.A,k)@s.B for k in range(s.n)])
     o=np.vstack([s.C@np.linalg.matrix_power(s.A,k) for k in range(s.n)])
     result={}
     for name,m in [("controllability",c),("observability",o)]:
+        if not np.isfinite(m).all(): raise ControlError("rank matrix overflow",code="NUMERICAL_FAILURE")
         v=np.linalg.svd(m,compute_uv=False); tol=max(m.shape)*np.finfo(float).eps*v[0]
         result[name]=int(np.sum(v>tol));result[name+"_singular_values"]=v;result[name+"_threshold"]=tol
+        result[name+"_condition"]=float(v[0]/v[-1]) if v[-1]>0 else float("inf")
     return result
 
 def covariance(x,n,strict=False):
@@ -138,7 +149,7 @@ def lqr(model,Q,R):
 
 def place_poles(model,desired):
     s=ss(model);p=np.asarray(desired,complex)
-    if p.shape!=(s.n,) or not np.isfinite(p).all(): raise ControlError("invalid desired poles")
+    if not s.n or p.shape!=(s.n,) or not np.isfinite(p).all(): raise ControlError("invalid desired poles")
     try:
         k=signal.place_poles(s.A,s.B,p).gain_matrix
         actual=np.linalg.eigvals(s.A-s.B@k)
@@ -158,7 +169,8 @@ def feedback(plant,controller,sign=-1):
         return control.ss(s.A,s.B,s.C,s.D,dt=s.sample_s if s.domain=="discrete" else 0)
     p,c=ss(plant),ss(controller)
     if (p.domain,p.sample_s)!=(c.domain,c.sample_s): raise ControlError("clock mismatch",code="DOMAIN_MISMATCH")
-    x=control.feedback(adapt(p)*adapt(c),1,sign=sign)
+    try: x=control.feedback(adapt(p)*adapt(c),1,sign=sign)
+    except (ValueError,np.linalg.LinAlgError) as e: raise ControlError(str(e),code="INFEASIBLE") from e
     return StateSpace(x.A,x.B,x.C,x.D,p.domain,p.sample_s)
 
 def root_locus(model,gains):
@@ -284,3 +296,39 @@ def analyze(model,request):
         if isinstance(v,(list,tuple)): return tuple(freeze(x) for x in v)
         return v
     return AnalysisResult(kind,freeze(data),assumptions)
+
+def interconnect(first,second,kind):
+    """Series = second(first(u)); parallel = first(u)+second(u). Retains all states."""
+    a,b=ss(first),ss(second)
+    if (a.domain,a.sample_s)!=(b.domain,b.sample_s): raise ControlError("clock mismatch",code="DOMAIN_MISMATCH")
+    if kind=="series":
+        if a.p!=b.m: raise ControlError("series channel mismatch")
+        A=np.block([[a.A,np.zeros((a.n,b.n))],[b.B@a.C,b.A]])
+        B=np.vstack([a.B,b.B@a.D]);C=np.hstack([b.D@a.C,b.C]);D=b.D@a.D
+    elif kind=="parallel":
+        if (a.m,a.p)!=(b.m,b.p): raise ControlError("parallel channel mismatch")
+        A=linalg.block_diag(a.A,b.A);B=np.vstack([a.B,b.B]);C=np.hstack([a.C,b.C]);D=a.D+b.D
+    else: raise ControlError("unknown interconnection")
+    return StateSpace(A,B,C,D,a.domain,a.sample_s)
+
+def series(first,second): return interconnect(first,second,"series")
+def parallel(first,second): return interconnect(first,second,"parallel")
+
+def pbh(model):
+    """Numerical PBH diagnostics at each internal eigenvalue."""
+    s=ss(model);rows=[]
+    for pole in np.linalg.eigvals(s.A):
+        M=pole*np.eye(s.n)-s.A
+        def rank(v):
+            q=np.linalg.svd(v,compute_uv=False)
+            tol=max(v.shape)*np.finfo(float).eps*q[0]
+            return int(np.count_nonzero(q>tol))
+        c=rank(np.hstack([M,s.B]));o=rank(np.vstack([M,s.C]))
+        rows.append({"pole":complex(pole),"controllable":c==s.n,"observable":o==s.n})
+    return rows
+
+def sampled_closed_loop(model,K,sample_s):
+    s=ss(model);d=discretize(s,sample_s) if s.domain=="continuous" else s
+    if not np.isclose(d.sample_s,sample_s,rtol=1e-12,atol=0): raise ControlError("clock mismatch")
+    K=array(K,(d.m,d.n))
+    return stability(StateSpace(d.A-d.B@K,d.B,d.C-d.D@K,d.D,"discrete",d.sample_s))

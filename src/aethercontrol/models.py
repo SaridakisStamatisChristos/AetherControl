@@ -3,10 +3,14 @@ from dataclasses import dataclass
 import numpy as np
 from .errors import ControlError
 
+def _contains_bool(value):
+    if isinstance(value,(list,tuple)): return any(_contains_bool(v) for v in value)
+    return isinstance(value,(bool,np.bool_))
+
 def array(value, shape=None, path="array"):
     try:
         raw = np.asarray(value)
-        if raw.dtype.kind not in "iuf":
+        if raw.dtype.kind not in "iuf" or (isinstance(value,(tuple,list)) and _contains_bool(value)):
             raise ValueError("real numeric values required")
         a = np.array(raw, dtype=np.float64, copy=True)
     except (ValueError, TypeError, OverflowError) as e:
@@ -67,11 +71,12 @@ class TransferFunction:
             raise ControlError("nonempty polynomial vectors required")
         b = np.trim_zeros(b,"f")
         a = np.trim_zeros(a,"f")
+        if a.size>129: raise ControlError("transfer order limit",code="RESOURCE_LIMIT")
         if not a.size or b.size>a.size:
             raise ControlError("zero denominator or improper transfer")
         if not b.size: b=np.zeros(1)
         if self.domain=="discrete":
-            positive(self.sample_s,"sample_s")
+            object.__setattr__(self,"sample_s",positive(self.sample_s,"sample_s"))
         elif self.domain!="continuous" or self.sample_s is not None:
             raise ControlError("invalid domain")
         with np.errstate(over="ignore", invalid="ignore"):
@@ -107,3 +112,8 @@ def pendulum(x,u,m=1.,l=1.,g=9.81,b=.1):
 def unicycle(x,u):
     _,_,q=array(x,(3,));v,w=array(u,(2,))
     return np.array([v*np.cos(q),v*np.sin(q),w])
+
+def thermal(tau=10.,gain=1.):
+    """Linearized temperature deviation: dx/dt=(-x+gain*u)/tau."""
+    tau=positive(tau,"tau");gain=array(gain,(),"gain").item()
+    return StateSpace([[-1/tau]],[[gain/tau]],[[1]],[[0]])

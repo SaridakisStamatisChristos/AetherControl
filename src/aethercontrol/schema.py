@@ -92,8 +92,11 @@ class Project:
         try: RunConfig(**d["run"])
         except TypeError as e: raise ControlError(str(e),"run") from e
         fields(d["graph"],("blocks","edges","probes"))
-        if any(not isinstance(d["graph"][k],list) for k in ("blocks","edges","probes")): raise ControlError("graph arrays required")
-        if "extensions" in d and not isinstance(d["extensions"],dict): raise ControlError("extensions must be object")
+        if any(not isinstance(d["graph"][k],list) for k in ("blocks","edges","probes")): raise ControlError("graph arrays required","graph")
+        for i,node in enumerate(d["graph"]["blocks"]): fields(node,("id","kind","params"),path=f"graph.blocks[{i}]")
+        for i,edge in enumerate(d["graph"]["edges"]): fields(edge,("from","to"),path=f"graph.edges[{i}]")
+        if any(not isinstance(x,str) for x in d["graph"]["probes"]): raise ControlError("probe names must be strings","graph.probes")
+        if "extensions" in d and (not isinstance(d["extensions"],dict) or any(not isinstance(k,str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+",k) for k in d["extensions"])): raise ControlError("extensions must be namespaced object","extensions")
         if "layout" in d:
             fields(d["layout"],(),("positions","theme","display_units"),"layout")
             positions=d["layout"].get("positions",{})
