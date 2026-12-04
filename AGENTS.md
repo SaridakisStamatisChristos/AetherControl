@@ -1,0 +1,2 @@
+# Engineering contract
+A1–F5 only. G–L remain deferred. No hardware actuation, cloud, eval, or arbitrary plugin execution. Core before GUI. Maintain explicit timebase, dimensions, units, finite coefficients, causal graph semantics, and simultaneous state updates. Independent analytic tests before claims. Never merge without authorization. Report unverified gates and preserve failures. See docs/evidence/ledger.json and the original handoff. No license selection without owner authorization.

@@ -1,0 +1,1 @@
+Read AGENTS.md, the master handoff, current git head and evidence ledger. Continue the earliest open dependency gate. Do not equate passing scoped tests with release qualification. No merge or publication without permission.

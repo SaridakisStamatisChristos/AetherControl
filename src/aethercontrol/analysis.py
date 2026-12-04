@@ -1,0 +1,168 @@
+"""Numerical analysis; no GUI dependencies."""
+from dataclasses import dataclass
+import numpy as np
+from scipy import linalg, signal, optimize
+from .models import StateSpace, TransferFunction, array, positive
+from .errors import ControlError
+
+def ss(model):
+    return model.to_ss() if isinstance(model,TransferFunction) else model
+
+def discretize(model, sample_s, method="zoh"):
+    s=ss(model); h=positive(sample_s,"sample_s")
+    if s.domain!="continuous": raise ControlError("already discrete",code="DOMAIN_MISMATCH")
+    if method not in ("zoh","bilinear"): raise ControlError("unsupported discretization")
+    if s.n==0: return StateSpace(s.A,s.B,s.C,s.D,"discrete",h)
+    if method=="zoh":
+        q=np.zeros((s.n+s.m,s.n+s.m));q[:s.n,:s.n]=s.A;q[:s.n,s.n:]=s.B
+        e=linalg.expm(h*q)
+        return StateSpace(e[:s.n,:s.n],e[:s.n,s.n:],s.C,s.D,"discrete",h)
+    a,b,c,d,_=signal.cont2discrete((s.A,s.B,s.C,s.D),h,method=method)
+    return StateSpace(a,b,c,d,"discrete",h)
+
+def time_grid(sample_s,duration_s):
+    h=positive(sample_s,"sample_s");t=positive(duration_s,"duration_s",True)
+    n=t/h
+    if not np.isfinite(n) or n>999999: raise ControlError("sample limit",code="RESOURCE_LIMIT")
+    if abs(n-round(n))>1e-9: raise ControlError("duration must be integral ticks")
+    return np.arange(round(n)+1,dtype=float)*h
+
+def forced_response(model,t,u,x0=None):
+    s=ss(model);t=array(t);u=array(u)
+    if t.ndim!=1 or not len(t) or t[0]!=0 or u.shape!=(len(t),s.m):
+        raise ControlError("time/input shape")
+    if len(t)>1:
+        h=t[1]-t[0]
+        if h<=0 or not np.allclose(t,np.arange(len(t))*h,rtol=0,atol=1e-9*h): raise ControlError("uniform positive time required")
+    else: h=s.sample_s or 1.
+    d=discretize(s,h) if s.domain=="continuous" else s
+    if s.domain=="discrete" and not np.isclose(h,s.sample_s,rtol=1e-12,atol=0): raise ControlError("clock mismatch")
+    if len(t)*(s.n+s.p)>20_000_000: raise ControlError("array limit",code="RESOURCE_LIMIT")
+    x=np.zeros(s.n) if x0 is None else array(x0,(s.n,))
+    xs=np.empty((len(t),s.n));ys=np.empty((len(t),s.p))
+    for k in range(len(t)):
+        xs[k]=x;ys[k]=s.C@x+s.D@u[k]
+        if k+1<len(t): x=d.A@x+d.B@u[k]
+        if not np.isfinite(ys[k]).all() or not np.isfinite(x).all(): raise ControlError("nonfinite response",code="NUMERICAL_FAILURE")
+    return xs,ys
+
+def step_response(model,t,channel=0):
+    s=ss(model);u=np.zeros((len(t),s.m));u[:,channel]=1.
+    return forced_response(s,t,u)[1]
+
+def impulse_response(model,t,channel=0):
+    s=ss(model);u=np.zeros((len(t),s.m))
+    if s.domain=="continuous":
+        return forced_response(s,t,u,s.B[:,channel])[1],s.D[:,channel]
+    u[0,channel]=1.
+    return forced_response(s,t,u)[1],None
+
+def frequency_response(model,omega):
+    s=ss(model);w=array(omega)
+    if w.ndim!=1 or np.any(w<0) or (s.domain=="discrete" and np.any(w>np.pi/s.sample_s)):
+        raise ControlError("frequency outside domain")
+    g=np.empty((len(w),s.p,s.m),complex);valid=np.ones(len(w),bool)
+    for i,f in enumerate(w):
+        z=1j*f if s.domain=="continuous" else np.exp(1j*f*s.sample_s)
+        try:
+            g[i]=s.C@np.linalg.solve(z*np.eye(s.n)-s.A,s.B)+s.D if s.n else s.D
+            if not np.isfinite(g[i]).all(): raise np.linalg.LinAlgError()
+        except np.linalg.LinAlgError:
+            g[i]=np.nan;valid[i]=False
+    with np.errstate(divide="ignore",invalid="ignore"):
+        db=20*np.log10(abs(g))
+    singular=np.full((len(w),min(s.p,s.m)),np.nan)
+    singular[valid]=np.linalg.svd(g[valid],compute_uv=False)
+    return {"omega":w,"complex":g,"db":db,"phase_deg":np.angle(g,deg=True),"valid":valid,"magnitude_nonzero":abs(g)>0,"singular_values":singular}
+
+def stability(model):
+    s=ss(model);p=np.linalg.eigvals(s.A);eps=1e-9*max(1.,np.linalg.norm(s.A,2) if s.n else 0.)
+    a=p.real if s.domain=="continuous" else abs(p)-1
+    state="unstable" if np.any(a>eps) else ("boundary_or_uncertain" if np.any(a>=-eps) else "stable")
+    cond=float(np.linalg.cond(np.linalg.eig(s.A)[1])) if s.n else 1.
+    if cond>1e10 and state=="stable": state="boundary_or_uncertain"
+    return {"poles":p,"classification":state,"boundary":eps,"eigenvector_condition":cond}
+
+def ranks(model):
+    s=ss(model)
+    if not s.n: return {"controllability":0,"observability":0}
+    c=np.hstack([np.linalg.matrix_power(s.A,k)@s.B for k in range(s.n)])
+    o=np.vstack([s.C@np.linalg.matrix_power(s.A,k) for k in range(s.n)])
+    result={}
+    for name,m in [("controllability",c),("observability",o)]:
+        v=np.linalg.svd(m,compute_uv=False); tol=max(m.shape)*np.finfo(float).eps*v[0]
+        result[name]=int(np.sum(v>tol));result[name+"_singular_values"]=v;result[name+"_threshold"]=tol
+    return result
+
+def covariance(x,n,strict=False):
+    x=array(x,(n,n))
+    tol=1e-12*max(1.,np.linalg.norm(x,2))
+    if not np.allclose(x,x.T,rtol=0,atol=tol): raise ControlError("covariance must be symmetric")
+    e=np.linalg.eigvalsh((x+x.T)/2)
+    if (strict and e[0]<=0) or e[0]<-tol: raise ControlError("invalid definiteness")
+    return (x+x.T)/2
+
+@dataclass(frozen=True)
+class DesignResult:
+    gain: object
+    poles: object
+    residual: float
+    P: object=None
+
+def lqr(model,Q,R):
+    s=ss(model)
+    if not s.n: raise ControlError("dynamic system required")
+    q=covariance(Q,s.n);r=covariance(R,s.m,True)
+    a,b=s.A,s.B
+    try:
+        if s.domain=="continuous":
+            p=linalg.solve_continuous_are(a,b,q,r);k=linalg.solve(r,b.T@p)
+            e=a.T@p+p@a-p@b@k+q
+            scale=max(1.,np.linalg.norm(a.T@p)+np.linalg.norm(p@a)+np.linalg.norm(p@b@k)+np.linalg.norm(q))
+        else:
+            p=linalg.solve_discrete_are(a,b,q,r);k=linalg.solve(r+b.T@p@b,b.T@p@a)
+            e=a.T@p@a-p-a.T@p@b@k+q
+            scale=max(1.,np.linalg.norm(a.T@p@a)+np.linalg.norm(p)+np.linalg.norm(a.T@p@b@k)+np.linalg.norm(q))
+        covariance(p,s.n)
+        residual=float(np.linalg.norm(e)/scale)
+        closed=StateSpace(a-b@k,b,s.C,s.D,s.domain,s.sample_s)
+        st=stability(closed)
+        if residual>1e-8 or st["classification"]!="stable": raise ControlError("uncertain Riccati solution",code="NUMERICAL_FAILURE")
+        return DesignResult(array(k),st["poles"],residual,array(p))
+    except (ValueError,np.linalg.LinAlgError) as e:
+        if isinstance(e,ControlError): raise
+        raise ControlError(str(e),code="NUMERICAL_FAILURE") from e
+
+def place_poles(model,desired):
+    s=ss(model);p=np.asarray(desired,complex)
+    if p.shape!=(s.n,) or not np.isfinite(p).all(): raise ControlError("invalid desired poles")
+    try:
+        k=signal.place_poles(s.A,s.B,p).gain_matrix
+        actual=np.linalg.eigvals(s.A-s.B@k)
+        i,j=optimize.linear_sum_assignment(abs(actual[:,None]-p[None,:]))
+        residual=float(np.max(abs(actual[i]-p[j])))
+        if residual>1e-8*max(1.,max(abs(p))): raise ControlError("pole assignment residual",code="NUMERICAL_FAILURE")
+        return DesignResult(array(k),actual,residual)
+    except (ValueError,np.linalg.LinAlgError) as e:
+        if isinstance(e,ControlError): raise
+        raise ControlError(str(e),code="NUMERICAL_FAILURE") from e
+
+def feedback(plant,controller,sign=-1):
+    import control
+    if sign not in (-1,1): raise ControlError("invalid feedback sign")
+    def adapt(m):
+        s=ss(m)
+        return control.ss(s.A,s.B,s.C,s.D,dt=s.sample_s if s.domain=="discrete" else 0)
+    p,c=ss(plant),ss(controller)
+    if (p.domain,p.sample_s)!=(c.domain,c.sample_s): raise ControlError("clock mismatch",code="DOMAIN_MISMATCH")
+    x=control.feedback(adapt(p)*adapt(c),1,sign=sign)
+    return StateSpace(x.A,x.B,x.C,x.D,p.domain,p.sample_s)
+
+def root_locus(model,gains):
+    import control
+    s=ss(model)
+    if (s.m,s.p)!=(1,1): raise ControlError("SISO required")
+    g=array(gains)
+    if g.ndim!=1 or np.any(g<0): raise ControlError("nonnegative gain grid required")
+    x=control.ss(s.A,s.B,s.C,s.D,dt=s.sample_s if s.domain=="discrete" else 0)
+    return control.root_locus_map(x,gains=g).loci
