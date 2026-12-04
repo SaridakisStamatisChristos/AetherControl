@@ -1,0 +1,64 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "pendulum_swing_down",
+  "title": "pendulum swing down",
+  "models": [],
+  "graph": {
+    "blocks": [
+      {
+        "id": "u",
+        "kind": "constant",
+        "params": {
+          "value": 0,
+          "unit": "N*m"
+        }
+      },
+      {
+        "id": "p",
+        "kind": "pendulum",
+        "params": {
+          "x0": [
+            1,
+            0
+          ],
+          "parameters": {
+            "m": 1,
+            "l": 1,
+            "g": 9.81,
+            "b": 0.1
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "u.out",
+        "to": "p.in"
+      }
+    ],
+    "probes": [
+      "p.out"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "RK45",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {
+    "positions": {
+      "u": [
+        0,
+        0
+      ],
+      "p": [
+        150,
+        0
+      ]
+    }
+  },
+  "extensions": {}
+}

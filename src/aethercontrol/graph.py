@@ -8,7 +8,7 @@ from .errors import ControlError
 from .models import array,positive,pendulum,unicycle
 from .schema import Project,RunConfig,parse_model,identifier,fields
 from .analysis import discretize,time_grid
-from .controllers import PID,observer_step
+from .controllers import PID,observer_step,kalman_predict,kalman_correct
 
 @dataclass(frozen=True)
 class CompiledPlan:
@@ -45,10 +45,12 @@ def _compile(project,config):
             required={"constant":["value"],"step":["before","after","time_s"],"ramp":["slope"],"sine":["amplitude","omega"],"seeded_noise":["std"]}[kind]
             fields(p,required,("unit","offset","phase"),b)
             for k,v in p.items():
-                if k!="unit": array(v,(),b+"."+k)
+                if k!="unit": array(v,None if kind=="constant" and k=="value" else (),b+"."+k)
             if kind=="seeded_noise": positive(p["std"],b,True)
             if kind=="step": positive(p["time_s"],b,True)
-            o("out",1,unit)
+            v=array(p["value"]) if kind=="constant" else np.zeros(1)
+            if v.ndim>1: raise ControlError("constant vector",b)
+            o("out",int(v.size),unit)
         elif kind in ("gain","state_feedback"):
             fields(p,("gain","input_unit","output_unit"),(),b)
             m=array(p["gain"])
@@ -108,6 +110,16 @@ def _compile(project,config):
             if s.domain!="discrete" or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("observer clock",b)
             L=array(p["L"],(s.n,s.p));states[b]=array(p["x0"],(s.n,));runtime[b]=(s,L)
             i("u",s.m,"1");i("y",s.p,"1");o("out",s.n,"1")
+        elif kind=="kalman":
+            fields(p,("model_id","x0","P","Q","R"),(),b)
+            if p["model_id"] not in models: raise ControlError("unknown estimator model",b)
+            s,_=models[p["model_id"]]
+            if s.domain!="discrete" or np.any(s.D) or not np.isclose(s.sample_s,config.sample_s,rtol=1e-12,atol=0): raise ControlError("Kalman requires same-clock discrete D=0",b)
+            from .analysis import covariance
+            states[b]=(array(p["x0"],(s.n,)),covariance(p["P"],s.n),np.zeros(s.m))
+            runtime[b]=(s,covariance(p["Q"],s.n),covariance(p["R"],s.p,True))
+            i("u",s.m,"1");i("y",s.p,"1")
+            o("out",s.n,"1",["y"]);o("variance",s.n,"1",["y"])
         else: raise ControlError("unsupported block",b,"UNSUPPORTED_MODEL")
     links={}
     if not isinstance(g["edges"],list) or len(g["edges"])>64000: raise ControlError("edge count")
@@ -150,12 +162,12 @@ def simulate(plan,config=None,progress=None,cancel=None):
     count=0;diagnostics=[];complete=True
     for k,now in enumerate(t):
         if cancel and cancel(): complete=False;diagnostics.append("CANCELLED");break
-        values={};nexts={};pid_cache={}
+        values={};nexts={};pid_cache={};kalman_cache={}
         def get(b,name): return values[links[b+"."+name]]
         try:
             for port in order:
                 b,name=port.split(".");kind,p=blocks[b]
-                if kind=="constant": v=[p["value"]]
+                if kind=="constant": v=np.atleast_1d(p["value"])
                 elif kind=="step": v=[p["after"] if now>=p["time_s"] else p["before"]]
                 elif kind=="ramp": v=[p.get("offset",0)+p["slope"]*now]
                 elif kind=="sine": v=[p.get("offset",0)+p["amplitude"]*np.sin(p["omega"]*now+p.get("phase",0))]
@@ -164,6 +176,14 @@ def simulate(plan,config=None,progress=None,cancel=None):
                 elif kind=="sum": v=sum(s*get(b,f"in{i}") for i,s in enumerate(p["signs"]))
                 elif kind=="saturation": v=np.clip(get(b,"in"),p["min"],p["max"])
                 elif kind in ("unit_delay","integrator","observer","pendulum","unicycle"): v=states[b]
+                elif kind=="kalman":
+                    s,Q,R=runtime[b]
+                    if b not in kalman_cache:
+                        x,P,prev=states[b]
+                        if k: x,P=kalman_predict(s,x,P,prev,Q)
+                        x,P,_,_=kalman_correct(s,x,P,get(b,"y"),np.zeros(s.m),R)
+                        kalman_cache[b]=(x,P)
+                    x,P=kalman_cache[b];v=x if name=="out" else np.diag(P)
                 elif kind=="plant":
                     s,_=runtime[b];v=states[b] if name=="x" else s.C@states[b]+(s.D@get(b,"in") if np.any(s.D) else 0)
                 elif kind=="pid":
@@ -178,6 +198,8 @@ def simulate(plan,config=None,progress=None,cancel=None):
                 elif kind=="integrator": nexts[b]=array(states[b]+h*get(b,"in"))
                 elif kind=="plant":
                     _,s=runtime[b];nexts[b]=array(s.A@states[b]+s.B@get(b,"in"))
+                elif kind=="kalman":
+                    x,P=kalman_cache[b];nexts[b]=(x,P,get(b,"u"))
                 elif kind=="observer":
                     s,L=runtime[b];nexts[b]=observer_step(s,states[b],get(b,"u"),get(b,"y"),L)
                 elif kind in ("pendulum","unicycle"):
@@ -193,4 +215,4 @@ def simulate(plan,config=None,progress=None,cancel=None):
     data={p:records[p][:count].copy() for p in selected}
     ts=t[:count].copy();ts.setflags(write=False)
     for v in data.values(): v.setflags(write=False)
-    return RunResult(ts,MappingProxyType(data),project.digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1] for p in selected}))
+    return RunResult(ts,MappingProxyType(data),Project.from_dict({**project.as_dict(),"run":vars(config)}).digest,complete,tuple(diagnostics),config,MappingProxyType({p:outs[p][1] for p in selected}))

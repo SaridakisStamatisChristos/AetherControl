@@ -1,0 +1,127 @@
+{
+  "schema": "aether.control.project/1",
+  "id": "lqr_double_integrator",
+  "title": "lqr double integrator",
+  "models": [
+    {
+      "id": "plant",
+      "kind": "state_space",
+      "domain": "continuous",
+      "A": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "B": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "C": [
+        [
+          1,
+          0
+        ]
+      ],
+      "D": [
+        [
+          0
+        ]
+      ],
+      "states": [
+        {
+          "name": "x",
+          "unit": "1"
+        },
+        {
+          "name": "v",
+          "unit": "1"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "u",
+          "unit": "1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "unit": "1"
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "blocks": [
+      {
+        "id": "c",
+        "kind": "state_feedback",
+        "params": {
+          "gain": [
+            [
+              1,
+              1.7320508075688772
+            ]
+          ],
+          "input_unit": "1",
+          "output_unit": "1"
+        }
+      },
+      {
+        "id": "p",
+        "kind": "plant",
+        "params": {
+          "model_id": "plant",
+          "x0": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "p.x",
+        "to": "c.in"
+      },
+      {
+        "from": "c.out",
+        "to": "p.in"
+      }
+    ],
+    "probes": [
+      "p.x",
+      "c.out"
+    ]
+  },
+  "run": {
+    "sample_s": 0.01,
+    "duration_s": 5,
+    "seed": 42,
+    "solver": "zoh",
+    "rtol": 1e-8,
+    "atol_scale": 1e-10
+  },
+  "layout": {
+    "positions": {
+      "c": [
+        0,
+        0
+      ],
+      "p": [
+        150,
+        0
+      ]
+    }
+  },
+  "extensions": {}
+}
